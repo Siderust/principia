@@ -1,0 +1,9 @@
+{
+  "changelog": "CHANGELOG.md",
+  "version_fields": [
+    {
+      "file": "Cargo.toml",
+      "pattern": "^version[[:space:]]*="
+    }
+  ]
+}

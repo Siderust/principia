@@ -9,45 +9,21 @@ permissions:
 
 jobs:
   release-rehearsal:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: '1.99.0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install Commitizen
-        run: python -m pip install "commitizen==4.20.1"
-      - name: Rehearse release without pushing
-        shell: bash
+      - uses: ./.github/devops/actions/setup-commitizen
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Rehearse or replay the release
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          set -euo pipefail
-          git config user.name "Release rehearsal"
-          git config user.email "release-rehearsal@example.invalid"
-          old="$(cz version --project)"
-          git rev-parse --verify "refs/tags/v${old}"
-          git merge-base --is-ancestor "refs/tags/v${old}" HEAD
-          cp CHANGELOG.md "$RUNNER_TEMP/changelog-before.md"
-          git commit --allow-empty -m "fix: release rehearsal only"
-          cz bump --dry-run --increment PATCH --check-consistency
-          cz bump --yes --increment PATCH --check-consistency
-          new="$(cz version --project)"
-          test "$new" != "$old"
-          test "$(git rev-parse "refs/tags/v${new}^{commit}")" = "$(git rev-parse HEAD)"
-          python - "$old" "$new" <<'PY'
-          import sys, re, tomllib
-          from pathlib import Path
-          old, new = sys.argv[1:]
-          manifest = tomllib.loads(Path("Cargo.toml").read_text())
-          lock = tomllib.loads(Path("Cargo.lock").read_text())
-          assert manifest["package"]["version"] == new
-          assert any(p["name"] == manifest["package"]["name"] and p["version"] == new and "source" not in p for p in lock["package"])
-          before = Path(__import__("os").environ["RUNNER_TEMP"], "changelog-before.md").read_text()
-          after = Path("CHANGELOG.md").read_text()
-          header = re.search(r"^## \[" + re.escape(old) + r"\]", before, re.M)
-          assert header and before[header.start():].strip() in after
-          assert re.search(r"^## \[" + re.escape(new) + r"\]", after, re.M)
-          PY
-          test -z "$(git status --porcelain)"
+          bash .github/devops/scripts/check-release.sh "$PR_BASE" "$PR_HEAD" CHANGELOG.md
