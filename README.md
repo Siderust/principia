@@ -103,6 +103,7 @@ Runnable examples live under [`examples/`](examples):
 - [`mass`](examples/mass.rs)
 - `dopri5_orbit`
 - `local_frames`
+- [`impulse`](examples/impulse.rs)
 - `gravity_field`
 - `stm_propagation`
 
