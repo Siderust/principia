@@ -23,7 +23,7 @@
 //!
 //! * Vallado, *Fundamentals of Astrodynamics and Applications*, §3.3.
 
-use core::marker::PhantomData;
+use affn::transform::BasisChange;
 
 use affn::cartesian::{Direction, Displacement};
 use affn::centers::ReferenceCenter;
@@ -76,9 +76,7 @@ where
     Inertial: ReferenceFrame,
     Local: ReferenceFrame,
 {
-    /// Inertial-to-local direction-cosine matrix.
-    pub dcm: FrameMatrix3<Inertial>,
-    _marker: PhantomData<Local>,
+    basis: BasisChange<Inertial, Local>,
 }
 
 #[cfg(feature = "serde")]
@@ -98,7 +96,7 @@ where
         S: serde::Serializer,
     {
         LocalTrajectoryFrameSerde {
-            dcm: *self.dcm.as_array(),
+            dcm: *self.basis.rotation().as_matrix(),
         }
         .serialize(serializer)
     }
@@ -115,7 +113,7 @@ where
         D: serde::Deserializer<'de>,
     {
         let helper = LocalTrajectoryFrameSerde::deserialize(deserializer)?;
-        Ok(Self::from_dcm(FrameMatrix3::from_array(helper.dcm)))
+        Self::from_dcm(FrameMatrix3::from_array(helper.dcm)).map_err(serde::de::Error::custom)
     }
 }
 
@@ -126,23 +124,32 @@ where
 {
     /// Construct from an inertial-to-local direction-cosine matrix.
     #[inline]
-    pub fn from_dcm(dcm: FrameMatrix3<Inertial>) -> Self {
-        Self {
-            dcm,
-            _marker: PhantomData,
-        }
+    pub fn from_dcm(dcm: FrameMatrix3<Inertial>) -> Result<Self, PrincipiaError> {
+        let rotation = Rotation3::try_from_matrix(*dcm.as_array()).map_err(|_| {
+            PrincipiaError::DegenerateGeometry {
+                reason: "local axes must form a finite right-handed orthonormal basis",
+            }
+        })?;
+        Ok(Self {
+            basis: BasisChange::new(rotation),
+        })
+    }
+
+    /// Passive coordinate map for free vectors, without transport terms.
+    pub fn basis(&self) -> BasisChange<Inertial, Local> {
+        self.basis
     }
 
     /// Return the inertial-to-local direction-cosine matrix.
     #[inline]
     pub fn dcm(&self) -> FrameMatrix3<Inertial> {
-        self.dcm
+        FrameMatrix3::from_array(*self.rotation().as_matrix())
     }
 
     /// Return the inertial-to-local rotation.
     #[inline]
     pub fn rotation(&self) -> Rotation3 {
-        Rotation3::from_matrix_unchecked(*self.dcm.as_array())
+        self.basis.rotation()
     }
 
     /// Return the local-to-inertial rotation.
@@ -153,8 +160,11 @@ where
 
     /// Rotate an inertial displacement into the local frame.
     #[inline]
-    pub fn to_local(&self, v: Displacement<Inertial, Kilometer>) -> Displacement<Local, Kilometer> {
-        (self.rotation() * v).reinterpret_frame()
+    pub fn to_local(
+        &self,
+        v: Displacement<Inertial, Kilometer>,
+    ) -> Result<Displacement<Local, Kilometer>, affn::NumericalError> {
+        self.basis.apply_vector(v)
     }
 
     /// Rotate a local displacement back into the inertial frame.
@@ -162,8 +172,8 @@ where
     pub fn to_inertial(
         &self,
         v: Displacement<Local, Kilometer>,
-    ) -> Displacement<Inertial, Kilometer> {
-        (self.rotation_inverse() * v).reinterpret_frame()
+    ) -> Result<Displacement<Inertial, Kilometer>, affn::NumericalError> {
+        self.basis.inverse().apply_vector(v)
     }
 }
 
@@ -184,7 +194,7 @@ where
     state
         .position
         .direction()
-        .ok_or(PrincipiaError::DegenerateGeometry {
+        .map_err(|_| PrincipiaError::DegenerateGeometry {
             reason: "zero position magnitude in local frame construction",
         })
 }
@@ -203,12 +213,12 @@ where
             reason: "zero velocity magnitude in local frame construction",
         });
     }
-    Direction::try_new(
+    Direction::new(
         state.velocity.x().value(),
         state.velocity.y().value(),
         state.velocity.z().value(),
     )
-    .ok_or(PrincipiaError::DegenerateGeometry {
+    .map_err(|_| PrincipiaError::DegenerateGeometry {
         reason: "zero velocity magnitude in local frame construction",
     })
 }
@@ -237,11 +247,11 @@ where
             .ok_or(PrincipiaError::DegenerateGeometry {
                 reason: "position and velocity are parallel in RTN frame construction",
             })?;
-        Ok(Self::from_dcm(FrameMatrix3::from_array([
+        Self::from_dcm(FrameMatrix3::from_array([
             r_hat.as_array(),
             t_hat.as_array(),
             n_hat.as_array(),
-        ])))
+        ]))
     }
 }
 
@@ -269,11 +279,11 @@ where
             .ok_or(PrincipiaError::DegenerateGeometry {
                 reason: "position and velocity are parallel in VNC frame construction",
             })?;
-        Ok(Self::from_dcm(FrameMatrix3::from_array([
+        Self::from_dcm(FrameMatrix3::from_array([
             v_hat.as_array(),
             n_hat.as_array(),
             c_hat.as_array(),
-        ])))
+        ]))
     }
 }
 
@@ -291,7 +301,7 @@ where
     {
         let r_hat = checked_position_direction(state)?;
         let v_hat = checked_velocity_direction(state)?;
-        let z_hat = r_hat.negate();
+        let z_hat = -r_hat;
         let x_hat = r_hat
             .cross(&v_hat)
             .ok_or(PrincipiaError::DegenerateGeometry {
@@ -306,12 +316,86 @@ where
             .ok_or(PrincipiaError::DegenerateGeometry {
                 reason: "position and velocity are parallel in LVLH frame construction",
             })?;
-        Ok(Self::from_dcm(FrameMatrix3::from_array([
+        Self::from_dcm(FrameMatrix3::from_array([
             x_hat.as_array(),
             y_hat.as_array(),
             z_hat.as_array(),
-        ])))
+        ]))
     }
+}
+
+/// Velocity, in-plane normal and orbit normal, in that order.
+#[derive(Debug, Clone, Copy)]
+pub struct TNW;
+impl ReferenceFrame for TNW {
+    fn frame_name() -> &'static str {
+        "TNW"
+    }
+}
+
+impl<F: ReferenceFrame> LocalTrajectoryFrame<F, TNW> {
+    /// Permute VNC to (velocity, minus co-normal, orbit normal).
+    pub fn try_from_state<S: ContinuousScale, C: ReferenceCenter>(
+        state: &DynamicsState<S, C, F>,
+    ) -> Result<Self, PrincipiaError> {
+        let vnc = LocalTrajectoryFrame::<F, VNC>::try_from_state(state)?;
+        let [t, w, c] = *vnc.rotation().as_matrix();
+        Self::from_dcm(FrameMatrix3::from_array([t, c.map(|x| -x), w]))
+    }
+}
+
+/// A local basis defined by instantaneous relative position and velocity.
+pub trait OrbitalFrame: ReferenceFrame {
+    /// Construct the local-to-parent free-vector map at this state.
+    fn to_parent<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame>(
+        state: &DynamicsState<S, C, F>,
+    ) -> Result<BasisChange<Self, F>, PrincipiaError>;
+}
+
+macro_rules! orbital_frame {
+    ($local:ty) => {
+        impl OrbitalFrame for $local {
+            fn to_parent<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame>(
+                state: &DynamicsState<S, C, F>,
+            ) -> Result<BasisChange<Self, F>, PrincipiaError> {
+                Ok(LocalTrajectoryFrame::<F, Self>::try_from_state(state)?
+                    .basis()
+                    .inverse())
+            }
+        }
+    };
+}
+orbital_frame!(RTN);
+orbital_frame!(VNC);
+orbital_frame!(TNW);
+orbital_frame!(LVLH);
+
+/// Opt in only for axes inertially fixed over the modeled interval.
+pub trait InertialFrame: ReferenceFrame {}
+#[cfg(feature = "astro")]
+impl InertialFrame for affn::frames::ICRS {}
+#[cfg(feature = "astro")]
+impl InertialFrame for affn::frames::ICRF {}
+
+/// Body axes expressed in the inertial basis at a specific instant.
+pub struct OrientationSample<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> {
+    /// Actual epoch of the sample.
+    pub epoch: tempoch::Time<S>,
+    /// Passive map for body components.
+    pub body_to_inertial: BasisChange<B, F>,
+}
+
+/// Orientation subset of an attitude service for instantaneous free vectors.
+/// Return the actual sample epoch and body-to-inertial map. Providers must
+/// report missing coverage as an error. No rates are implied.
+pub trait AttitudeProvider<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> {
+    /// Provider-specific coverage or evaluation error.
+    type Error;
+    /// Evaluate at the requested continuous epoch.
+    fn orientation(
+        &self,
+        epoch: tempoch::Time<S>,
+    ) -> Result<OrientationSample<B, F, S>, Self::Error>;
 }
 
 /// Construct an RTN frame from raw Cartesian state components in km and km/s.
@@ -343,9 +427,7 @@ pub fn rtn_from_raw_km_km_s<Inertial: ReferenceFrame>(
         n_hat[2] * r_hat[0] - n_hat[0] * r_hat[2],
         n_hat[0] * r_hat[1] - n_hat[1] * r_hat[0],
     ];
-    Ok(LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([
-        r_hat, t_hat, n_hat,
-    ])))
+    LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([r_hat, t_hat, n_hat]))
 }
 
 /// Construct a VNC frame from raw Cartesian state components in km and km/s.
@@ -361,15 +443,13 @@ pub fn vnc_from_raw_km_km_s<Inertial: ReferenceFrame>(
     }
     let v_hat = [v[0] / v_norm, v[1] / v_norm, v[2] / v_norm];
     let rtn = rtn_from_raw_km_km_s::<Inertial>(r, v)?;
-    let n_hat = rtn.dcm.as_array()[2];
+    let n_hat = rtn.basis.rotation().as_matrix()[2];
     let c_hat = [
         v_hat[1] * n_hat[2] - v_hat[2] * n_hat[1],
         v_hat[2] * n_hat[0] - v_hat[0] * n_hat[2],
         v_hat[0] * n_hat[1] - v_hat[1] * n_hat[0],
     ];
-    Ok(LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([
-        v_hat, n_hat, c_hat,
-    ])))
+    LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([v_hat, n_hat, c_hat]))
 }
 
 /// Construct an LVLH frame from raw Cartesian state components in km and km/s.
@@ -378,8 +458,8 @@ pub fn lvlh_from_raw_km_km_s<Inertial: ReferenceFrame>(
     v: [f64; 3],
 ) -> Result<LocalTrajectoryFrame<Inertial, LVLH>, PrincipiaError> {
     let rtn = rtn_from_raw_km_km_s::<Inertial>(r, v)?;
-    let r_hat = rtn.dcm.as_array()[0];
-    let n_hat = rtn.dcm.as_array()[2];
+    let r_hat = rtn.basis.rotation().as_matrix()[0];
+    let n_hat = rtn.basis.rotation().as_matrix()[2];
     let z_hat = [-r_hat[0], -r_hat[1], -r_hat[2]];
     let x_hat = [
         n_hat[1] * z_hat[2] - n_hat[2] * z_hat[1],
@@ -391,9 +471,7 @@ pub fn lvlh_from_raw_km_km_s<Inertial: ReferenceFrame>(
         z_hat[2] * x_hat[0] - z_hat[0] * x_hat[2],
         z_hat[0] * x_hat[1] - z_hat[1] * x_hat[0],
     ];
-    Ok(LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([
-        x_hat, y_hat, z_hat,
-    ])))
+    LocalTrajectoryFrame::from_dcm(FrameMatrix3::from_array([x_hat, y_hat, z_hat]))
 }
 
 #[cfg(test)]
@@ -429,10 +507,30 @@ mod tests {
     }
 
     #[test]
+    fn tnw_has_inward_second_axis_on_circular_orbit() {
+        let map = TNW::to_parent(&circular_state()).unwrap();
+        let normal = Direction::<TNW>::new(0., 1., 0.).unwrap();
+        assert_eq!(map.apply_direction(normal).as_array(), [-1., 0., 0.]);
+    }
+
+    #[test]
+    fn reject_reflected_axes() {
+        let reflection = FrameMatrix3::from_array([[1., 0., 0.], [0., 1., 0.], [0., 0., -1.]]);
+        assert!(LocalTrajectoryFrame::<Inertial, RTN>::from_dcm(reflection).is_err());
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn deserialize_rejects_singular_axes() {
+        let invalid = r#"{"dcm":[[1,0,0],[1,0,0],[0,0,1]]}"#;
+        assert!(serde_json::from_str::<LocalTrajectoryFrame<Inertial, RTN>>(invalid).is_err());
+    }
+
+    #[test]
     fn rtn_axes_match_circular_orbit() {
         let frame =
             LocalTrajectoryFrame::<Inertial, RTN>::try_from_state(&circular_state()).unwrap();
-        let m = frame.dcm.as_array();
+        let m = *frame.basis.rotation().as_matrix();
         assert!((m[0][0] - 1.0).abs() < 1e-12);
         assert!((m[1][1] - 1.0).abs() < 1e-12);
         assert!((m[2][2] - 1.0).abs() < 1e-12);
@@ -442,7 +540,7 @@ mod tests {
     fn vnc_velocity_axis_matches_velocity() {
         let frame =
             LocalTrajectoryFrame::<Inertial, VNC>::try_from_state(&circular_state()).unwrap();
-        let m = frame.dcm.as_array();
+        let m = *frame.basis.rotation().as_matrix();
         assert!(m[0][0].abs() < 1e-12);
         assert!((m[0][1] - 1.0).abs() < 1e-12);
     }
@@ -451,7 +549,7 @@ mod tests {
     fn lvlh_inward_axis_matches_minus_radial() {
         let frame =
             LocalTrajectoryFrame::<Inertial, LVLH>::try_from_state(&circular_state()).unwrap();
-        let m = frame.dcm.as_array();
+        let m = *frame.basis.rotation().as_matrix();
         assert!((m[2][0] + 1.0).abs() < 1e-12);
     }
 
@@ -470,8 +568,8 @@ mod tests {
         ];
         let f1 = LocalTrajectoryFrame::<Inertial, RTN>::try_from_state(&s).unwrap();
         let f2 = rtn_from_raw_km_km_s::<Inertial>(r, v).unwrap();
-        let m1 = f1.dcm.as_array();
-        let m2 = f2.dcm.as_array();
+        let m1 = *f1.basis.rotation().as_matrix();
+        let m2 = *f2.basis.rotation().as_matrix();
         for i in 0..3 {
             for j in 0..3 {
                 assert!((m1[i][j] - m2[i][j]).abs() < 1e-12);
@@ -493,7 +591,7 @@ mod tests {
             s.velocity.z().value(),
         ];
         let frame = vnc_from_raw_km_km_s::<Inertial>(r, v).unwrap();
-        let m = frame.dcm.as_array();
+        let m = *frame.basis.rotation().as_matrix();
         // First row should be velocity direction (y-axis for our state)
         assert!(m[0][0].abs() < 1e-12);
         assert!((m[0][1] - 1.0).abs() < 1e-12);
@@ -513,7 +611,7 @@ mod tests {
             s.velocity.z().value(),
         ];
         let frame = lvlh_from_raw_km_km_s::<Inertial>(r, v).unwrap();
-        let m = frame.dcm.as_array();
+        let m = *frame.basis.rotation().as_matrix();
         // z row should be -radial = [-1,0,0]
         assert!((m[2][0] + 1.0).abs() < 1e-12);
     }
@@ -597,8 +695,8 @@ mod tests {
         let frame =
             LocalTrajectoryFrame::<Inertial, RTN>::try_from_state(&circular_state()).unwrap();
         let v = Displacement::<Inertial, Kilometer>::new(1.0, 0.0, 0.0);
-        let local = frame.to_local(v);
-        let back = frame.to_inertial(local);
+        let local = frame.to_local(v).unwrap();
+        let back = frame.to_inertial(local).unwrap();
         assert!((back.x().value() - 1.0).abs() < 1e-12);
         assert!(back.y().value().abs() < 1e-12);
         assert!(back.z().value().abs() < 1e-12);

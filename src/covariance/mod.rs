@@ -248,19 +248,20 @@ impl<F: ReferenceFrame> StateCovariance<F> {
 
     /// Rotate the covariance by an instantaneous `3 × 3` rotation.
     pub fn rotate_by<G: ReferenceFrame>(self, r: &Rotation3) -> StateCovariance<G> {
+        let basis = affn::transform::BasisChange::<F, G>::new(*r);
         StateCovariance {
-            rr: self.rr.rotated_by::<G>(r),
-            rv: self.rv.rotated_by::<G>(r),
-            vv: self.vv.rotated_by::<G>(r),
+            rr: basis.apply_covariance(&self.rr),
+            rv: basis.apply_matrix(&self.rv),
+            vv: basis.apply_covariance(&self.vv),
         }
     }
 
     /// Relabel the covariance with a different frame tag without changing data.
     pub fn relabel<G: ReferenceFrame>(self) -> StateCovariance<G> {
         StateCovariance {
-            rr: self.rr.relabel::<G>(),
-            rv: self.rv.relabel::<G>(),
-            vv: self.vv.relabel::<G>(),
+            rr: self.rr.relabel_frame_unchecked::<G>(),
+            rv: self.rv.relabel_frame_unchecked::<G>(),
+            vv: self.vv.relabel_frame_unchecked::<G>(),
         }
     }
 
@@ -364,10 +365,11 @@ impl<F: ReferenceFrame> StateCovariance<F> {
         &self,
         frame: &LocalTrajectoryFrame<F, Local>,
     ) -> StateCovariance<Local> {
+        let basis = frame.basis();
         StateCovariance {
-            rr: frame.dcm.similarity::<Local>(&self.rr),
-            rv: frame.dcm.similarity_general::<Local>(&self.rv),
-            vv: frame.dcm.similarity::<Local>(&self.vv),
+            rr: basis.apply_covariance(&self.rr),
+            rv: basis.apply_matrix(&self.rv),
+            vv: basis.apply_covariance(&self.vv),
         }
     }
 }
@@ -378,11 +380,11 @@ impl<Local: ReferenceFrame> StateCovariance<Local> {
         &self,
         frame: &LocalTrajectoryFrame<Inertial, Local>,
     ) -> StateCovariance<Inertial> {
-        let r = frame.rotation_inverse();
+        let basis = frame.basis().inverse();
         StateCovariance {
-            rr: self.rr.rotated_by::<Inertial>(&r),
-            rv: self.rv.rotated_by::<Inertial>(&r),
-            vv: self.vv.rotated_by::<Inertial>(&r),
+            rr: basis.apply_covariance(&self.rr),
+            rv: basis.apply_matrix(&self.rv),
+            vv: basis.apply_covariance(&self.vv),
         }
     }
 }
@@ -703,8 +705,7 @@ mod tests {
             [Kilometers::new(1.0); 3],
             [Quantity::<KmPerSecond>::new(1e-3); 3],
         );
-        let identity =
-            Rotation3::from_matrix_unchecked([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let identity = Rotation3::IDENTITY;
         let p2: StateCovariance<Inertial> = p.rotate_by(&identity);
         let m1 = p.to_row_major();
         let m2 = p2.to_row_major();
