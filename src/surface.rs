@@ -5,7 +5,7 @@
 //! axes. Rebuild geometry when the center of mass moves.
 //! Facets are planar and one-sided. The caller determines mutual occlusion.
 //! No self-shadowing, multiple scattering or changing geometry is inferred.
-use crate::{mass::Force, PrincipiaError as Error};
+use crate::{force::Force, PrincipiaError as Error};
 use affn::{
     cartesian::{Direction, Vector},
     frames::ReferenceFrame,
@@ -23,7 +23,7 @@ pub struct Arm<B: ReferenceFrame>(Vector<B, Meter>);
 impl<B: ReferenceFrame> Arm<B> {
     /// Bind a finite displacement from the center of mass.
     pub fn new(offset: Vector<B, Meter>) -> Result<Self, Error> {
-        if offset.as_array().iter().any(|q| !q.value().is_finite()) {
+        if !offset.is_finite() {
             return Err(Error::NonFiniteValue {
                 context: "lever arm",
             });
@@ -32,11 +32,11 @@ impl<B: ReferenceFrame> Arm<B> {
     }
     /// Apply a force at this point, computing τ = r × F.
     pub fn apply(self, force: Force<B>) -> Result<Wrench<B>, Error> {
-        let [x, y, z] = self.0.as_array().map(|q| q.value());
-        let [a, b, c] = force.as_array().map(|q| q.value());
+        let [x, y, z] = *self.0.as_array();
+        let [a, b, c] = *force.as_array();
         Wrench::checked(
             force,
-            Torque::new(y * c - z * b, z * a - x * c, x * b - y * a),
+            Torque::new(c * y - b * z, a * z - c * x, b * x - a * y),
         )
     }
 }
@@ -50,9 +50,7 @@ pub struct Wrench<B: ReferenceFrame> {
 }
 impl<B: ReferenceFrame> Wrench<B> {
     fn checked(force: Force<B>, torque: Torque<B>) -> Result<Self, Error> {
-        if force.as_array().iter().any(|q| !q.value().is_finite())
-            || torque.as_array().iter().any(|q| !q.value().is_finite())
-        {
+        if !force.is_finite() || !torque.is_finite() {
             return Err(Error::NonFiniteValue {
                 context: "force or moment",
             });
@@ -94,7 +92,7 @@ impl<B: ReferenceFrame> Surface<B> {
         normal: Option<Direction<B>>,
         arm: Arm<B>,
     ) -> Result<Self, Error> {
-        if !area.value().is_finite() || area.value() <= 0. {
+        if !area.is_finite() || area <= SquareMeters::zero() {
             return Err(Error::InvalidParameter {
                 reason: "nonpositive or invalid surface area",
             });
@@ -107,7 +105,7 @@ impl<B: ReferenceFrame> Surface<B> {
             Visibility::Blocked => 0.,
             Visibility::Visible => self.normal.map_or(1., |n| n.dot(&toward).clamp(0., 1.)),
         };
-        SquareMeters::new(self.area.value() * cosine)
+        self.area * cosine
     }
     /// Apply a model's resultant at its declared center of pressure.
     pub fn apply(self, force: Force<B>) -> Result<Wrench<B>, Error> {
@@ -115,25 +113,4 @@ impl<B: ReferenceFrame> Surface<B> {
     }
 }
 
-/// Resolve a body-to-inertial free-vector map at exactly the stage epoch.
-/// Provider errors and stale samples both mean there is no usable attitude.
-pub fn orientation<
-    B: ReferenceFrame,
-    F: crate::frames::InertialFrame,
-    S: tempoch::ContinuousScale,
->(
-    at: tempoch::Time<S>,
-    provider: &impl crate::frames::AttitudeProvider<B, F, S>,
-) -> Result<affn::transform::BasisChange<B, F>, Error> {
-    let sample = provider
-        .orientation(at)
-        .map_err(|_| Error::InvalidParameter {
-            reason: "attitude unavailable",
-        })?;
-    if sample.epoch != at {
-        return Err(Error::InvalidParameter {
-            reason: "stale attitude",
-        });
-    }
-    Ok(sample.body_to_inertial)
-}
+pub use crate::frames::orientation;
