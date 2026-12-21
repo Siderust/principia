@@ -56,11 +56,20 @@ fn main() {
     let centered = evaluate(t, &a, &[mount(1., 0.)]).unwrap();
     assert_eq!(centered.translation.force.y().value(), 10.);
     assert_eq!(centered.torque.z().value(), 0.);
+    let offset = evaluate(t, &a, &[mount(1., 1.)]).unwrap();
+    assert_eq!(offset.torque.z().value(), -10.);
+    assert_eq!(offset.translation.force.y().value(), 10.);
     let pair = [mount(1., 1.), mount(-1., -1.)];
     let couple = evaluate(t, &a, &pair).unwrap();
     assert_eq!(couple.translation.force.y().value(), 0.);
     assert_eq!(couple.torque.z().value(), -20.);
     assert_eq!(couple.translation.rate.value(), -0.02);
+    let mut mixed = pair;
+    mixed[1].exhaust = Exhaust::new(Second::new(200.), MetersPerSecondSquared::new(10.)).unwrap();
+    let mixed_result = evaluate(t, &a, &mixed).unwrap();
+    assert_eq!(mixed_result.translation.force.magnitude().value(), 0.);
+    assert!((mixed_result.translation.rate.value() + 0.015).abs() < 1e-16);
+    let pair = mixed;
     assert!(evaluate(epoch(1.), &a, &pair).is_err());
     assert_eq!(
         evaluate(epoch(1.), &QuarterTurn(epoch(1.)), &pair)
