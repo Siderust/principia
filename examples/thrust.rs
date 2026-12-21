@@ -39,12 +39,20 @@ fn main() {
     assert!(Segment::new(end, t, full, full).is_err());
     assert!(Output::engine(Thrust::new(-1.), axis, engine).is_err());
     // Independent midpoint quadrature of T/m against the rocket equation.
-    let mut dv = 0.;
+    let mut dv = qtty::KmPerSeconds::zero();
     for k in 0..1000 {
         let dt = Second::new((k as f64 + 0.5) * 0.01);
-        dv += 0.01 * full.value() / m.advance(out.rate, dt).unwrap().total().value();
+        let stage = arc.evaluate(t + dt, cmd).unwrap();
+        let mass = m.advance(stage.rate, dt).unwrap();
+        let acceleration = mass
+            .acceleration(stage.force, principia::state::Acceleration::new(0., 0., 0.))
+            .unwrap();
+        dv += (acceleration.x() * Second::new(0.01)).to();
     }
-    assert!((dv - 1000. * (10_f64 / 9.).ln()).abs() < 2e-7);
+    // Midpoint bound for 100/(10 - 0.1t) on [0,10] is below 1.2e-7 m/s.
+    assert!(
+        (dv - qtty::KmPerSeconds::new((10_f64 / 9.).ln())).abs() < qtty::KmPerSeconds::new(2e-10)
+    );
 }
 #[test]
 fn pulse() {
