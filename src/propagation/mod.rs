@@ -1097,4 +1097,92 @@ mod tests {
         // Should see a falling crossing on the way back down
         assert!(!result.events.is_empty());
     }
+    type Sample = DynamicsState<TT, Center, Inertial>;
+    // Third-party adaptive steppers have no persistent Sinum driver.
+    struct External(Second);
+    impl AdaptiveStepper<(), TT, Center, Inertial> for External {
+        fn step<M: AccelerationModel<(), TT, Center, Inertial>>(
+            &self,
+            model: &M,
+            s: &Sample,
+            h: Second,
+            ctx: &(),
+        ) -> Result<(Sample, Second, Second, u32), PrincipiaError> {
+            let next = crate::rk4_step(model, s, h, ctx)?;
+            Ok((next, h, self.0, 0))
+        }
+    }
+    #[test]
+    fn external_stepper_backward_and_minimum() {
+        let model = TwoBody::new(GravitationalParameter::new(398_600.441_8));
+        let initial = circular_state();
+        let start = initial.epoch;
+        let end = start - Second::new(60.);
+        let mid = start - Second::new(15.);
+        let cfg = PropagationConfig::new(start, end).with_output_at(alloc::vec![end, mid, mid]);
+        let result = propagate(&External(Second::new(30.)), &model, initial, &cfg, &()).unwrap();
+        assert_eq!(result.steps_taken, 2);
+        assert_eq!(result.samples.len(), 3);
+        assert_eq!(result.samples[1].epoch, mid);
+        let first = crate::rk4_step(&model, &initial, Second::new(-30.), &()).unwrap();
+        assert_eq!(
+            result.samples[1].velocity.x(),
+            (initial.velocity.x() + first.velocity.x()) * 0.5
+        );
+        assert!(matches!(
+            propagate(&External(Second::zero()), &model, initial, &cfg, &()),
+            Err(PropagationError::StepBelowMinimum { .. })
+        ));
+    }
+    #[test]
+    fn backward_dense_schedule_and_invalid_epoch() {
+        let initial = circular_state();
+        let model = TwoBody::new(GravitationalParameter::new(398_600.441_8));
+        let start = initial.epoch;
+        let end = start - Second::new(60.);
+        let mid = start - Second::new(15.);
+        let cfg = PropagationConfig::new(start, end)
+            .with_output_every(Second::new(20.))
+            .with_output_at(alloc::vec![end, mid]);
+        let solver = crate::Dop853::new(cfg.tolerances);
+        let result = propagate(&solver, &model, initial, &cfg, &()).unwrap();
+        assert_eq!(result.samples.len(), 5);
+        assert_eq!(result.samples[1].epoch, mid);
+        assert_eq!(result.samples[4].epoch, end);
+        let mut stale = initial;
+        stale.epoch = mid;
+        assert!(matches!(
+            propagate(&solver, &model, stale, &cfg, &()),
+            Err(PropagationError::InvalidConfiguration(_))
+        ));
+    }
+    #[test]
+    fn invalid_options_and_nonfinite_stages_are_rejected() {
+        let y = circular_state();
+        let model = TwoBody::new(GravitationalParameter::new(398_600.441_8));
+        let tol = IntegratorTolerances::uniform(1e-8, 1e-7, 1e-9);
+        for (min, max) in [(0., 1.), (1., 0.), (2., 1.), (f64::NAN, 1.)] {
+            let d = Dopri5::new(tol)
+                .with_h_min(Second::new(min))
+                .with_h_max(Second::new(max));
+            assert!(matches!(
+                d.step(&model, &y, Second::one(), &()),
+                Err(PrincipiaError::InvalidParameter { .. })
+            ));
+        }
+        for bad in [
+            IntegratorTolerances::uniform(1e-8, 0., 1e-9),
+            IntegratorTolerances::uniform(1e-8, 1e-7, 0.),
+        ] {
+            assert!(Dopri5::try_new(bad).is_err());
+            assert!(crate::Dop853::try_new(bad).is_err());
+        }
+        assert!(crate::rk4_step(&model, &y, Second::new(f64::NAN), &()).is_err());
+        let mut invalid = y;
+        invalid.velocity = crate::state::Velocity::new(f64::NAN, 0., 0.);
+        assert!(matches!(
+            crate::rk4_step(&model, &invalid, Second::one(), &()),
+            Err(PrincipiaError::NonFiniteValue { .. })
+        ));
+    }
 }
