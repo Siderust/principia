@@ -29,6 +29,7 @@ pub mod impulse;
 pub mod integrators;
 pub mod mass;
 pub mod models;
+pub mod pointing;
 pub mod propagation;
 pub mod state;
 pub mod surface;
