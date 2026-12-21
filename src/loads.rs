@@ -7,8 +7,8 @@
 //! to [Incident::radiation] and per-facet blocking separately.
 use crate::{
     environment::Incident,
-    frames::{AttitudeProvider, InertialFrame},
-    surface::{orientation, Surface, Visibility, Wrench},
+    frames::{orientation, AttitudeProvider, InertialFrame},
+    surface::{Surface, Visibility, Wrench},
     PrincipiaError as Error,
 };
 use affn::frames::ReferenceFrame;
@@ -28,15 +28,11 @@ pub fn evaluate<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
     let Some(load) = environment(epoch)? else {
         return Ok(Wrench::zero());
     };
-    let source = map.apply_direction(load.toward_source());
+    let load = load.in_frame(map);
     let mut total = Wrench::zero();
     for &(panel, visible) in facets {
-        let area = panel.projected(source, visible);
-        let force = map
-            .apply_vector(load.force(area)?)
-            .map_err(|_| Error::NonFiniteValue {
-                context: "body force",
-            })?;
+        let area = panel.projected(load.toward_source(), visible);
+        let force = load.force(area)?;
         total = total.combine(panel.apply(force)?)?;
     }
     Ok(total)
