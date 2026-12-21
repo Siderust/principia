@@ -10,8 +10,8 @@
 //!
 //! ## Technical scope
 //!
-//! [`PropagationConfig`] carries the time window, step-size bounds,
-//! tolerances, event detectors, and output schedule. [`propagate`] is generic
+//! `PropagationConfig` carries the time window, step-size bounds,
+//! tolerances, event detectors, and output schedule. `propagate` is generic
 //! over the caller-owned context type, time scale, center, and frame.
 //!
 //! ## References
@@ -28,7 +28,7 @@ use alloc::vec::Vec;
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
 use qtty::length::Kilometers;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use tempoch::ContinuousScale;
 
@@ -665,6 +665,7 @@ mod tests {
     use crate::models::TwoBody;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
+    use alloc::string::ToString;
     use qtty::{GravitationalParameter, Second};
     use tempoch::{Time, TT};
 

@@ -5,8 +5,9 @@ mod common;
 use affn::cartesian::Direction;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
+use principia::Epoch as Time;
 use principia::{attitude::*, frames::AttitudeProvider};
-use tempoch::{Time, TT};
+use tempoch::TT;
 struct Spin;
 impl Provider<Body, Space, TT> for Spin {
     fn sample(&self, t: Time<TT>) -> Result<State<Body, Space, TT>, principia::PrincipiaError> {

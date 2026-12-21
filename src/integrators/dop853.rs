@@ -21,13 +21,14 @@
 
 #![allow(clippy::excessive_precision)]
 
+use crate::Epoch as Time;
 use affn::cartesian;
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::{IntegratorTolerances, Second};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 use super::{
     adapter::{self, validate_step_bounds, validate_tolerances},
@@ -276,7 +277,7 @@ where
         );
 
         Some(DynamicsState {
-            epoch: t_start + Second::new(dt_from_start),
+            epoch: t,
             position: cartesian::Position::<C, F, Kilometer>::new_with_params(
                 self.state_start.position.center_params().clone(),
                 px,
@@ -369,11 +370,12 @@ mod tests {
     use super::*;
     use crate::integrators::AdaptiveStepper;
     use crate::models::TwoBody;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use qtty::unit::Kilometer;
     use qtty::{GravitationalParameter, KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;
@@ -501,7 +503,7 @@ mod tests {
             &(),
         )
         .unwrap();
-        let t_mid = s0.epoch + Second::new(h_used.value() * 0.5);
+        let t_mid = crate::epoch::shift(s0.epoch, Second::new(h_used.value() * 0.5)).unwrap();
         let mid = dense
             .interpolate(t_mid)
             .expect("interpolation should succeed for midpoint");
@@ -534,7 +536,7 @@ mod tests {
             &(),
         )
         .unwrap();
-        let t_outside = s0.epoch + Second::new(h_used.value() * 2.0);
+        let t_outside = crate::epoch::shift(s0.epoch, Second::new(h_used.value() * 2.0)).unwrap();
         assert!(dense.interpolate(t_outside).is_none());
     }
 

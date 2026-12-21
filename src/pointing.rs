@@ -3,13 +3,14 @@
 //! Inertially fixed and two-vector attitudes (TRIAD construction).
 //! The primary is exact. The secondary fixes roll via its projection
 //! perpendicular to the primary. No arbitrary roll or fallback axis.
+use crate::Epoch as Time;
 use crate::{
     attitude::{AngularAcceleration, Provider, Rate, State},
     frames::InertialFrame,
     PrincipiaError as Error,
 };
 use affn::{cartesian::Direction, frames::ReferenceFrame, transform::BasisChange, Rotation3};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 /// Constant inertial orientation for all finite epochs.
 pub struct Fixed<B: ReferenceFrame, F: InertialFrame>(pub BasisChange<B, F>);
 impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Provider<B, F, S> for Fixed<B, F> {

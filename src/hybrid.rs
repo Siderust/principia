@@ -12,6 +12,7 @@
 //! Only isolated transverse crossings and fixed inertial commands are
 //! supported. Switches, feedback steering and coincident events require
 //! their own derivatives. Never apply the scheduled map to a triggered burn.
+use crate::Epoch as Time;
 use crate::{
     finite_thrust::Output,
     impulse,
@@ -24,10 +25,10 @@ use affn::{
     centers::ReferenceCenter,
     frames::ReferenceFrame,
 };
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::{unit::Kilometer, KmPerSeconds, Quantity, Second};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 type Matrix = [[f64; 7]; 7];
 const INVALID: Error = Error::InvalidParameter {
     reason: "invalid or nondifferentiable maneuver linearization",
@@ -139,7 +140,12 @@ impl<'a, S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame> Transition<'
             matrix[i][6] = -(a * dt * dt / m).value() * kernel;
             matrix[i + 3][6] = -(a * dt / end_mass.total()).value();
         }
-        Self::checked(source, source.motion.epoch + dt, matrix, None)
+        Self::checked(
+            source,
+            crate::epoch::shift(source.motion.epoch, dt)?,
+            matrix,
+            None,
+        )
     }
     /// Impulse with optional rocket law. None for the crossing means prescribed
     /// time. With fuel use, zero delta-v has no unique execution derivative.

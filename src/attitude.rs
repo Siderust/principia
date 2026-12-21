@@ -13,6 +13,7 @@
 //! use principia::{attitude::State,frames::InertialFrame,RTN};
 //! fn wrong<F:InertialFrame>(s:State<RTN,F,tempoch::TT>)->State<RTN,F,tempoch::TAI>{s}
 //! ```
+use crate::Epoch as Time;
 use crate::{
     frames::{AttitudeProvider, InertialFrame, OrientationSample},
     PrincipiaError as Error,
@@ -22,7 +23,7 @@ use qtty::{
     unit::{Radian, Second},
     Per,
 };
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 /// Body relative to the reference, rad/s.
 pub type Rate<B> = Vector<B, Per<Radian, Second>>;
 /// Time derivative of body components, rad/s².

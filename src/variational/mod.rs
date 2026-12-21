@@ -28,7 +28,7 @@
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
 use affn::matrix6::FrameMatrix6;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::Second;
 use tempoch::ContinuousScale;
@@ -157,13 +157,13 @@ where
         Pair(Phase::from_state(state), Tangent(*phi)),
         h,
         |x, Pair(motion, stm)| {
-            let stage = motion.at(state, x);
+            let stage = motion.at(state, x)?;
             let dy = crate::integrators::rhs(model, &stage, ctx)?;
             let a = build_a_matrix(&model.partials(&stage, ctx)?);
             Ok(Pair(dy, mat6_mul(&a, &stm.0)))
         },
     )?;
-    Ok((y.0.at(state, h), y.1 .0))
+    Ok((y.0.at(state, h)?, y.1 .0))
 }
 
 /// Propagate the nonlinear state and STM over `dt` using a conservative default step.
@@ -373,9 +373,10 @@ where
 mod tests {
     use super::*;
     use crate::models::TwoBody;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use qtty::{GravitationalParameter, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Frame;

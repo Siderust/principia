@@ -61,6 +61,39 @@ helpers; typed wrappers are preferred at the public API boundary.
   markers only; it does **not** add body constants, ephemerides,
   observatory policy, or any Siderust-specific adapter
 
+### Portable profiles
+
+| Cargo features | Supported scope | Evidence |
+| --- | --- | --- |
+| `--no-default-features` | Fixed-size states, two-body and J2 gravity, Runge–Kutta steps, STM and covariance, attitude, rigid dynamics, thrust and coupled kernels | Host tests and freestanding two-body + STM link without a global allocator |
+| `--no-default-features --features alloc` | Adds composite models, sampled propagation, STM series and spherical harmonics | Host tests and target compile checks. Applications supply allocation |
+| Default `std` | Includes `alloc` and host conveniences | Host execution |
+| `serde` / `astro` | Optional extensions outside the freestanding link claim. Serialization requires allocation | Host all-feature tests |
+
+Use `principia::Epoch<S>` for continuous scales across profiles. With allocation this
+is `tempoch::Time<S>`. Core builds wrap `tempoch::portable::Coordinate<S>` and
+preserve split seconds. Replace epoch addition with `epoch::shift(t, dt)?` and
+`advance_with_epoch` with `try_advance_with_epoch` for checked portable code.
+Enabling `alloc` preserves the previous time API. Core builds explicitly select
+Qtty density units independently of Tempoch's archive dependency.
+
+Reproduce with Rust 1.100.0 from the checkout root.
+
+```sh
+rustup target add thumbv7em-none-eabihf riscv32imac-unknown-none-elf
+scripts/check-portable.sh
+cargo test --all-targets --no-default-features
+cargo test --all-targets --no-default-features --features alloc
+cargo run --example portable
+```
+
+The script checks normal target dependencies and links a separate consumer
+with panic abort. Its entry point retains gravity and variational RK4 with
+runtime input. The host runs the same kernel against circular motion at TT
+J2000 and the analytic normal perturbation over 60 s. Target builds provide
+no board startup, stack budget, execution timing or hardware accuracy evidence.
+The local CI gate tracks [shared DevOps support](https://github.com/Siderust/DevOps/issues/23).
+
 ## `serde` coverage
 
 With the `serde` feature enabled, `principia` serializes these stable value types:
@@ -102,6 +135,7 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 Runnable examples live under [`examples/`](examples):
 
 - [`surface`](examples/surface.rs)
+- [`portable`](examples/portable.rs) runs the freestanding orbit kernel on the host.
 - [`solver_parity`](examples/solver_parity.rs) checks the three Sinum adapters against a circular orbit.
 - `two_body_rk4`
 - [`mass`](examples/mass.rs)

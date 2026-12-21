@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Vallés Puig, Ramon
 use affn::frames::ReferenceFrame;
 use principia::frames::InertialFrame;
+use principia::Epoch as Time;
 use qtty::Second;
-use tempoch::{Time, TT};
+use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Space;
 impl ReferenceFrame for Space {

@@ -105,11 +105,11 @@ impl<B: ReferenceFrame> Vehicle<B> {
         mut loads: impl FnMut(&DynamicsState<S, C, F>, &State<B, F, S>) -> Result<Loads<B, F>, Error>,
     ) -> Result<DynamicsState<S, C, F>, Error> {
         let end = fixed(Phase::from_state(motion), h, |dt, y| {
-            let m = y.at(motion, dt);
+            let m = y.at(motion, dt)?;
             let a = attitude::evaluate(provider, m.epoch)?;
             translation(mass, &m, &a, &loads(&m, &a)?)
         })?;
-        Ok(end.at(motion, h))
+        end.at(motion, h)
     }
     /// Advance both systems with stage-synchronous translation and rotation.
     /// Torques use body axes, forces are rotated into inertial axes.
@@ -124,7 +124,7 @@ impl<B: ReferenceFrame> Vehicle<B> {
             Spin::new(&start.attitude)?,
         );
         let Pair(p, q) = fixed(y, h, |dt, Pair(p, q)| {
-            let m = p.at(&start.motion, dt);
+            let m = p.at(&start.motion, dt)?;
             let a = q.sample(m.epoch, false)?;
             let l = loads(&m, &a)?;
             Ok(Pair(
@@ -132,7 +132,7 @@ impl<B: ReferenceFrame> Vehicle<B> {
                 q.rhs(&self.inertia, l.body.torque)?,
             ))
         })?;
-        let m = p.at(&start.motion, h);
+        let m = p.at(&start.motion, h)?;
         let a = q.sample(m.epoch, true)?;
         Sample::new(m, a)
     }

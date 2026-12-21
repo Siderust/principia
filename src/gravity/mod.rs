@@ -11,8 +11,8 @@
 //! ## Technical scope
 //!
 //! Downstream crates implement [`GravityFieldProvider`] to supply fully normalized
-//! Stokes coefficients. [`spherical_harmonic_acceleration`] is the typed public
-//! entry point; [`spherical_harmonic_acceleration_raw_km`] exposes the documented
+//! Stokes coefficients. With `alloc`, `spherical_harmonic_acceleration` is the typed public
+//! entry point; `spherical_harmonic_acceleration_raw_km` exposes the documented
 //! raw km / km s⁻² kernel when callers explicitly need untyped arrays.
 //!
 //! ## References
@@ -31,6 +31,7 @@ use qtty::length::Kilometers;
 #[cfg(any(feature = "alloc", feature = "std"))]
 use qtty::unit::Kilometer;
 #[cfg(all(feature = "alloc", not(feature = "std")))]
+#[cfg(not(test))]
 use qtty::Real;
 
 use crate::error::PrincipiaError;

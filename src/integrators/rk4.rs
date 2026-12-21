@@ -62,9 +62,9 @@ where
             return Ok(state.clone());
         }
         let result = fixed(Phase::from_state(state), h, |x, y| {
-            rhs(model, &y.at(state, x), ctx)
+            rhs(model, &y.at(state, x)?, ctx)
         })?;
-        Ok(result.at(state, h))
+        result.at(state, h)
     }
 }
 
@@ -134,14 +134,14 @@ where
         state: Phase::from_state(&state),
     };
     let result = sinum::ode::rk4_integrate(
-        |x, y: &Phase<F>| rhs(model, &y.at(&state, x), ctx),
+        |x, y: &Phase<F>| rhs(model, &y.at(&state, x)?, ctx),
         start,
         total_dt,
         h.abs(),
         u32::MAX,
     )
     .map_err(super::adapter::failure)?;
-    Ok(result.end.state.at(&state, total_dt))
+    result.end.state.at(&state, total_dt)
 }
 
 /// Propagate `state` for `n` fixed steps of `h` and collect all intermediate
@@ -179,11 +179,12 @@ where
 mod tests {
     use super::*;
     use crate::models::TwoBody;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use qtty::unit::Kilometer;
     use qtty::{GravitationalParameter, KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;

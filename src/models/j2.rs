@@ -32,7 +32,7 @@ use affn::frames::ReferenceFrame;
 use affn::matrix3::FrameMatrix3;
 use qtty::dynamics::GravitationalParameter;
 use qtty::length::Kilometers;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use tempoch::ContinuousScale;
 
@@ -199,12 +199,13 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use qtty::length::Kilometers;
     use qtty::unit::Kilometer;
     use qtty::{GravitationalParameter, KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;

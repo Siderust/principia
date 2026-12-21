@@ -31,7 +31,7 @@ use affn::frames::ReferenceFrame;
 use affn::matrix3::FrameMatrix3;
 use affn::ops::Rotation3;
 use qtty::unit::Kilometer;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::{KmPerSecond, Quantity};
 use tempoch::ContinuousScale;
@@ -380,7 +380,7 @@ impl InertialFrame for affn::frames::ICRF {}
 /// Body axes expressed in the inertial basis at a specific instant.
 pub struct OrientationSample<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> {
     /// Actual epoch of the sample.
-    pub epoch: tempoch::Time<S>,
+    pub epoch: crate::Epoch<S>,
     /// Passive map for body components.
     pub body_to_inertial: BasisChange<B, F>,
 }
@@ -394,14 +394,14 @@ pub trait AttitudeProvider<B: ReferenceFrame, F: InertialFrame, S: ContinuousSca
     /// Evaluate at the requested continuous epoch.
     fn orientation(
         &self,
-        epoch: tempoch::Time<S>,
+        epoch: crate::Epoch<S>,
     ) -> Result<OrientationSample<B, F, S>, Self::Error>;
 }
 
 /// Resolve a body-to-inertial free-vector map at exactly the stage epoch.
 /// Provider errors and stale samples both mean there is no usable attitude.
 pub fn orientation<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
-    at: tempoch::Time<S>,
+    at: crate::Epoch<S>,
     provider: &impl AttitudeProvider<B, F, S>,
 ) -> Result<BasisChange<B, F>, PrincipiaError> {
     let sample = provider
@@ -496,9 +496,10 @@ pub fn lvlh_from_raw_km_km_s<Inertial: ReferenceFrame>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use qtty::Second;
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;

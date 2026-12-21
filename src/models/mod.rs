@@ -8,7 +8,7 @@
 //! An [`AccelerationModel`] returns the inertial acceleration `a(r, v, t)`
 //! produced by some physical effect (gravity, drag, third-body, …). Models
 //! evaluated on the same state can be summed component-wise into a
-//! [`CompositeModel`] sharing one caller-owned context and error surface.
+//! `CompositeModel` sharing one caller-owned context and error surface.
 //!
 //! The Jacobian `∂a/∂[r, v]` is exposed through
 //! [`AccelerationPartials`]; models that do not implement analytic
@@ -235,11 +235,13 @@ where
 #[cfg(all(test, any(feature = "alloc", feature = "std")))]
 mod tests {
     use super::*;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
+    use alloc::boxed::Box;
     use qtty::unit::Kilometer;
     use qtty::{GravitationalParameter, KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;

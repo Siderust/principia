@@ -22,6 +22,8 @@ pub mod coupled;
 pub mod covariance;
 pub mod disturbance;
 pub mod environment;
+pub mod epoch;
+pub use epoch::Epoch;
 pub mod error;
 pub mod finite_thrust;
 pub mod force;

@@ -9,10 +9,11 @@
 
 use affn::cartesian::Position;
 use affn::cartesian::Velocity;
+use principia::Epoch as Time;
 use qtty::dynamics::GravitationalParameter;
 use qtty::length::Kilometers;
 use qtty::{KmPerSeconds, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 
 use principia::integrators::{Rk4, Stepper};
 use principia::models::TwoBody;

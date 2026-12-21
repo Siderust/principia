@@ -25,7 +25,7 @@ use affn::matrix3::{FrameMatrix3, SymmetricFrameMatrix3};
 use affn::matrix6::FrameMatrix6;
 use affn::ops::Rotation3;
 use qtty::length::Kilometers;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::{KmPerSecond, KmPerSecondSquared, Quantity, RelativeTolerance, Second};
 
@@ -536,11 +536,12 @@ fn cholesky_in_place(a: &mut [[f64; 6]; 6], eps: f64) -> bool {
 mod tests {
     use super::*;
     use crate::frames::{LocalTrajectoryFrame, RTN};
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use affn::matrix6::FrameMatrix6;
     use qtty::{KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;
