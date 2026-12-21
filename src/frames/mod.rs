@@ -510,7 +510,9 @@ mod tests {
     fn tnw_has_inward_second_axis_on_circular_orbit() {
         let map = TNW::to_parent(&circular_state()).unwrap();
         let normal = Direction::<TNW>::new(0., 1., 0.).unwrap();
-        assert_eq!(map.apply_direction(normal).as_array(), [-1., 0., 0.]);
+        let [x, y, z] = map.apply_direction(normal).as_array();
+        // Normalization and rotation round independently across targets.
+        assert!((x + 1.).abs() < 1e-14 && y.abs() < 1e-14 && z.abs() < 1e-14);
     }
 
     #[test]
