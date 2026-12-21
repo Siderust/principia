@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 
-//! Numerical integrators for [`DynamicsState`](crate::state::DynamicsState).
+//! Numerical integrators for [`DynamicsState`].
 //!
 //! ## Scientific scope
 //!

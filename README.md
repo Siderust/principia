@@ -13,7 +13,7 @@ variational equations / STM, covariance transport, local trajectory
 frames, and gravity-field kernels.
 
 `principia` is the **numerical** companion to
-[`keplerian`](https://github.com/Siderust/keplerian) (analytic
+[`apside`](https://github.com/Siderust/apside) (analytic
 Kepler / conic mechanics). Both build on the typed primitives in
 [`qtty`](https://github.com/Siderust/qtty),
 [`affn`](https://github.com/Siderust/affn), and
@@ -37,7 +37,7 @@ Body-specific constants belong in `siderust`.
 ```text
 qtty + affn + tempoch
         |
-        +--> keplerian   # analytic Kepler / conic mechanics
+        +--> apside   # analytic Kepler / conic mechanics
         |
         +--> principia   # numerical Newtonian dynamics + propagation
                     |
