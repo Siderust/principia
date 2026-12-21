@@ -6,9 +6,9 @@
 //! No hardware delays, moving center of mass or inertia evolution.
 use crate::{
     finite_thrust::{Output, Segment},
-    frames::{AttitudeProvider, InertialFrame},
-    mass::Exhaust,
-    surface::{orientation, Arm, Torque, Wrench},
+    frames::{orientation, AttitudeProvider, InertialFrame},
+    mass::{Exhaust, MassRate},
+    surface::{Arm, Torque, Wrench},
     PrincipiaError as Error,
 };
 use affn::{cartesian::Direction, frames::ReferenceFrame};
@@ -39,13 +39,18 @@ pub fn evaluate<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
     engines: &[Mount<B, S>],
 ) -> Result<Resultant<B, F>, Error> {
     let map = orientation(at, attitude)?;
-    let mut sum = Output::off();
+    let mut rate = MassRate::zero();
     let mut loads = Wrench::zero();
     for engine in engines {
         let out = engine
             .segment
             .evaluate(at, |_| Ok((engine.axis, engine.exhaust)))?;
-        sum = sum.combine(out)?;
+        rate += out.rate;
+        if !rate.is_finite() {
+            return Err(Error::NonFiniteValue {
+                context: "total engine flow",
+            });
+        }
         loads = loads.combine(engine.point.apply(out.force)?)?;
     }
     let force = map
@@ -54,10 +59,7 @@ pub fn evaluate<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
             context: "inertial thrust",
         })?;
     Ok(Resultant {
-        translation: Output {
-            force,
-            rate: sum.rate,
-        },
+        translation: Output { force, rate },
         torque: loads.torque,
     })
 }

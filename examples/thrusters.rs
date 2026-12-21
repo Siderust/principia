@@ -1,42 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! Equal and opposite engines generate a pure couple and consume fuel.
-use affn::{frames::ReferenceFrame, transform::BasisChange, Rotation3};
-use principia::frames::InertialFrame;
-use qtty::Second;
-use tempoch::{Time, TT};
-#[derive(Clone, Copy, Debug)]
-struct Space;
-impl ReferenceFrame for Space {
-    fn frame_name() -> &'static str {
-        "Space"
-    }
-}
-impl InertialFrame for Space {}
-#[derive(Clone, Copy, Debug)]
-struct Body;
-impl ReferenceFrame for Body {
-    fn frame_name() -> &'static str {
-        "Body"
-    }
-}
-fn epoch(t: f64) -> Time<TT> {
-    Time::from_raw_j2000_seconds(Second::new(t)).unwrap()
-}
-use principia::frames::{AttitudeProvider, OrientationSample};
-struct QuarterTurn(Time<TT>);
-impl AttitudeProvider<Body, Space, TT> for QuarterTurn {
-    type Error = ();
-    fn orientation(&self, _: Time<TT>) -> Result<OrientationSample<Body, Space, TT>, ()> {
-        Ok(OrientationSample {
-            epoch: self.0,
-            body_to_inertial: BasisChange::new(
-                Rotation3::try_from_matrix([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]]).unwrap(),
-            ),
-        })
-    }
-}
+mod common;
+#[path = "common/quarter_turn.rs"]
+mod quarter_turn;
 use affn::cartesian::{Direction, Vector};
+use common::{epoch, Body};
 use principia::{
     finite_thrust::{Segment, Thrust},
     mass::Exhaust,
@@ -44,6 +13,9 @@ use principia::{
     thrusters::*,
 };
 use qtty::acceleration::MetersPerSecondSquared;
+use qtty::Second;
+use quarter_turn::QuarterTurn;
+use tempoch::TT;
 fn main() {
     let t = epoch(0.);
     let a = QuarterTurn(t);
@@ -69,10 +41,10 @@ fn main() {
     let mixed_result = evaluate(t, &a, &mixed).unwrap();
     assert_eq!(mixed_result.translation.force.magnitude().value(), 0.);
     assert!((mixed_result.translation.rate.value() + 0.015).abs() < 1e-16);
-    let pair = mixed;
-    assert!(evaluate(epoch(1.), &a, &pair).is_err());
+
+    assert!(evaluate(epoch(1.), &a, &mixed).is_err());
     assert_eq!(
-        evaluate(epoch(1.), &QuarterTurn(epoch(1.)), &pair)
+        evaluate(epoch(1.), &QuarterTurn(epoch(1.)), &mixed)
             .unwrap()
             .translation
             .rate
