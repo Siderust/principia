@@ -104,6 +104,7 @@ Runnable examples live under [`examples/`](examples):
 - `local_frames`
 - `gravity_field`
 - [`attitude`](examples/attitude.rs)
+- [`slew`](examples/slew.rs)
 - `stm_propagation`
 
 Run them with:
