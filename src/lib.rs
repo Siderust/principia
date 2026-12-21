@@ -26,6 +26,7 @@ pub mod mass;
 pub mod models;
 pub mod propagation;
 pub mod state;
+pub mod surface;
 pub mod variational;
 
 pub use covariance::{ProcessNoise, StateCovariance};
