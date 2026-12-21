@@ -101,6 +101,7 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 
 Runnable examples live under [`examples/`](examples):
 
+- [`surface`](examples/surface.rs)
 - `two_body_rk4`
 - [`mass`](examples/mass.rs)
 - [`environment`](examples/environment.rs)
