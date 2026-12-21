@@ -79,14 +79,9 @@ fn main() {
         0.
     );
     for dark in [radiation(0., 1., 0.), radiation(1., 0., 1.)] {
-        assert_eq!(
-            evaluate(t, &a, dark, &[panel(1.)])
-                .unwrap()
-                .force
-                .x()
-                .value(),
-            0.
-        );
+        let unloaded = evaluate(t, &a, dark, &[panel(1.)]).unwrap();
+        assert_eq!(unloaded.force.magnitude().value(), 0.);
+        assert_eq!(unloaded.torque.magnitude().value(), 0.);
     }
     let wind = |rho| {
         move |_| {
