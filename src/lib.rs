@@ -18,6 +18,7 @@
 extern crate alloc;
 
 pub mod attitude;
+pub mod coupled;
 pub mod covariance;
 pub mod environment;
 pub mod error;

@@ -108,6 +108,7 @@ Runnable examples live under [`examples/`](examples):
 - [`environment`](examples/environment.rs)
 - `dopri5_orbit`
 - [`thrust`](examples/thrust.rs)
+- [`coupled`](examples/coupled.rs) compares shared-stage and independent motion.
 - `local_frames`
 - [`impulse`](examples/impulse.rs)
 - `gravity_field`
