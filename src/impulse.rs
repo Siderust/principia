@@ -9,13 +9,11 @@
 //! fn wrong(s:&MassiveState<tempoch::TT,(),RTN>,v:Velocity<VNC>){apply(s,v,None).unwrap();}
 //! ```
 use crate::{
-    mass::{Exhaust, Kg, Mass, MassiveState},
+    mass::{Exhaust, Mass, MassiveState},
     state::Velocity,
     PrincipiaError,
 };
 use affn::{centers::ReferenceCenter, frames::ReferenceFrame};
-#[cfg(not(feature = "std"))]
-use qtty::Real;
 use tempoch::ContinuousScale;
 
 /// Produce a new post-event state at the same epoch and position.
@@ -39,18 +37,17 @@ pub fn apply<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame>(
             // A small burn may round the mass ratio to one. Even then a dry
             // vehicle cannot execute a nonzero propulsive increment.
             if before.mass.dry() == Some(before.mass.total())
-                && delta.as_array().iter().any(|v| v.value() != 0.)
+                && delta
+                    .as_array()
+                    .iter()
+                    .any(|v| *v != qtty::KmPerSeconds::zero())
             {
                 return Err(PrincipiaError::InvalidParameter {
                     reason: "no propellant for impulse",
                 });
             }
-            let dv = delta.magnitude().value();
-            let ratio = (-dv * 1000. / engine.speed().value()).exp();
-            Mass::new(
-                Kg::new(before.mass.total().value() * ratio),
-                before.mass.dry(),
-            )?
+            let ratio = (-delta.magnitude() / engine.speed()).exp();
+            Mass::new(before.mass.total() * ratio, before.mass.dry())?
         }
     };
     Ok(MassiveState { motion, mass })
