@@ -20,6 +20,7 @@ extern crate alloc;
 pub mod attitude;
 pub mod covariance;
 pub mod error;
+pub mod finite_thrust;
 pub mod force;
 pub mod frames;
 pub mod gravity;
