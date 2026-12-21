@@ -35,8 +35,17 @@ pub enum Alignment {
 const DEGENERATE: Error = Error::DegenerateGeometry {
     reason: "two independent pointing axes required",
 };
+// Both pairs map into the same canonical primary/roll axes. The frame
+// parameter prevents reversing either leg of the composition.
+#[derive(Clone, Copy, Debug)]
+struct Triad;
+impl ReferenceFrame for Triad {
+    fn frame_name() -> &'static str {
+        "Pointing triad"
+    }
+}
 impl<F: ReferenceFrame> Pair<F> {
-    fn triad(&self) -> Result<Rotation3, Error> {
+    fn triad(&self) -> Result<BasisChange<F, Triad>, Error> {
         // Bound conditioning on either side of parallel and antiparallel.
         if 1. - self.0.dot(&self.1).abs() <= 1e-12 {
             return Err(DEGENERATE);
@@ -44,6 +53,7 @@ impl<F: ReferenceFrame> Pair<F> {
         let z = self.0.cross(&self.1).ok_or(DEGENERATE)?;
         let y = z.cross(&self.0).ok_or(DEGENERATE)?;
         Rotation3::try_from_matrix([self.0.as_array(), y.as_array(), z.as_array()])
+            .map(BasisChange::new)
             .map_err(|_| DEGENERATE)
     }
 }
@@ -55,7 +65,7 @@ pub fn align<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
     target: Pair<F>,
     policy: Alignment,
 ) -> Result<State<B, F, S>, Error> {
-    let map = BasisChange::new(target.triad()?.inverse() * body.triad()?);
+    let map = body.triad()?.then(target.triad()?.inverse());
     if matches!(policy, Alignment::Exact) {
         let residual: f64 = map
             .apply_direction(body.1)

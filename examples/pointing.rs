@@ -1,29 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! Rotate body X onto inertial Y while preserving Z.
-use affn::{frames::ReferenceFrame, transform::BasisChange, Rotation3};
-use principia::frames::InertialFrame;
-use qtty::Second;
-use tempoch::{Time, TT};
-#[derive(Clone, Copy, Debug)]
-struct Space;
-impl ReferenceFrame for Space {
-    fn frame_name() -> &'static str {
-        "Space"
-    }
-}
-impl InertialFrame for Space {}
-#[derive(Clone, Copy, Debug)]
-struct Body;
-impl ReferenceFrame for Body {
-    fn frame_name() -> &'static str {
-        "Body"
-    }
-}
-fn epoch(t: f64) -> Time<TT> {
-    Time::from_raw_j2000_seconds(Second::new(t)).unwrap()
-}
+mod common;
 use affn::cartesian::Direction;
+use affn::{transform::BasisChange, Rotation3};
+use common::{epoch, Body, Space};
 use principia::{attitude::evaluate, pointing::*};
 fn main() {
     let t = epoch(0.);
