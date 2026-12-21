@@ -42,8 +42,15 @@ fn main() {
     let mut dv = 0.;
     for k in 0..1000 {
         let dt = Second::new((k as f64 + 0.5) * 0.01);
-        dv += 0.01 * full.value() / m.advance(out.rate, dt).unwrap().total().value();
+        let stage = arc.evaluate(t + dt, cmd).unwrap();
+        let mass = m.advance(stage.rate, dt).unwrap();
+        let acceleration = mass
+            .acceleration(stage.force, principia::state::Acceleration::new(0., 0., 0.))
+            .unwrap();
+        // Convert the accumulated km/s to m/s for the analytic comparison.
+        dv += 0.01 * 1000. * acceleration.x().value();
     }
+    // Midpoint bound for 100/(10 - 0.1t) on [0,10] is below 1.2e-7 m/s.
     assert!((dv - 1000. * (10_f64 / 9.).ln()).abs() < 2e-7);
 }
 #[test]
