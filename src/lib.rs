@@ -31,6 +31,7 @@ pub mod mass;
 pub mod models;
 pub mod pointing;
 pub mod propagation;
+pub mod rigid;
 pub mod slew;
 pub mod state;
 pub mod surface;
