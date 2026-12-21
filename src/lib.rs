@@ -24,6 +24,7 @@ pub mod frames;
 pub mod gravity;
 pub mod integrators;
 pub mod models;
+pub mod pointing;
 pub mod propagation;
 pub mod state;
 pub mod variational;

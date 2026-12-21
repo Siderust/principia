@@ -105,6 +105,7 @@ Runnable examples live under [`examples/`](examples):
 - `gravity_field`
 - [`attitude`](examples/attitude.rs)
 - `stm_propagation`
+- [`pointing`](examples/pointing.rs)
 
 Run them with:
 
