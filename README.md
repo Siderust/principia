@@ -107,9 +107,14 @@ Runnable examples live under [`examples/`](examples):
 - [`environment`](examples/environment.rs)
 - [`loads`](examples/loads.rs)
 - `dopri5_orbit`
+- [`thrust`](examples/thrust.rs)
 - `local_frames`
+- [`impulse`](examples/impulse.rs)
 - `gravity_field`
+- [`attitude`](examples/attitude.rs)
+- [`slew`](examples/slew.rs)
 - `stm_propagation`
+- [`pointing`](examples/pointing.rs)
 
 Run them with:
 

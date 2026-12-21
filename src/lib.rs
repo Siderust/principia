@@ -17,17 +17,22 @@
 #[cfg(any(feature = "alloc", feature = "std", test))]
 extern crate alloc;
 
+pub mod attitude;
 pub mod covariance;
 pub mod environment;
 pub mod error;
+pub mod finite_thrust;
 pub mod force;
 pub mod frames;
 pub mod gravity;
+pub mod impulse;
 pub mod integrators;
 pub mod loads;
 pub mod mass;
 pub mod models;
+pub mod pointing;
 pub mod propagation;
+pub mod slew;
 pub mod state;
 pub mod surface;
 pub mod variational;
