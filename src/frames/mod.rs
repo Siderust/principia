@@ -398,6 +398,25 @@ pub trait AttitudeProvider<B: ReferenceFrame, F: InertialFrame, S: ContinuousSca
     ) -> Result<OrientationSample<B, F, S>, Self::Error>;
 }
 
+/// Resolve a body-to-inertial free-vector map at exactly the stage epoch.
+/// Provider errors and stale samples both mean there is no usable attitude.
+pub fn orientation<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
+    at: tempoch::Time<S>,
+    provider: &impl AttitudeProvider<B, F, S>,
+) -> Result<BasisChange<B, F>, PrincipiaError> {
+    let sample = provider
+        .orientation(at)
+        .map_err(|_| PrincipiaError::InvalidParameter {
+            reason: "attitude unavailable",
+        })?;
+    if sample.epoch != at {
+        return Err(PrincipiaError::InvalidParameter {
+            reason: "stale attitude",
+        });
+    }
+    Ok(sample.body_to_inertial)
+}
+
 /// Construct an RTN frame from raw Cartesian state components in km and km/s.
 pub fn rtn_from_raw_km_km_s<Inertial: ReferenceFrame>(
     r: [f64; 3],
