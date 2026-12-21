@@ -1,37 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! Constant spin and derivative consistency.
-use affn::{frames::ReferenceFrame, transform::BasisChange, Rotation3};
-use principia::frames::InertialFrame;
-use qtty::Second;
-use tempoch::{Time, TT};
-#[derive(Clone, Copy, Debug)]
-struct Space;
-impl ReferenceFrame for Space {
-    fn frame_name() -> &'static str {
-        "Space"
-    }
-}
-impl InertialFrame for Space {}
-#[derive(Clone, Copy, Debug)]
-struct Body;
-impl ReferenceFrame for Body {
-    fn frame_name() -> &'static str {
-        "Body"
-    }
-}
-fn epoch(t: f64) -> Time<TT> {
-    Time::from_raw_j2000_seconds(Second::new(t)).unwrap()
-}
+mod common;
 use affn::cartesian::Direction;
+use affn::{transform::BasisChange, Rotation3};
+use common::{epoch, Body, Space};
 use principia::{attitude::*, frames::AttitudeProvider};
+use tempoch::{Time, TT};
 struct Spin;
 impl Provider<Body, Space, TT> for Spin {
     fn sample(&self, t: Time<TT>) -> Result<State<Body, Space, TT>, principia::PrincipiaError> {
-        let angle = (t - epoch(0.)).value();
-        let r =
-            Rotation3::from_axis_angle([0., 0., 1.], qtty::angular::Radians::new(angle)).unwrap();
-        State::new(t, BasisChange::new(r), Some(Rate::new(0., 0., 1.)), None)
+        let rate = Rate::<Body>::new(0., 0., 1.);
+        let angle = rate.z() * (t - epoch(0.));
+        let r = Rotation3::from_axis_angle([0., 0., 1.], angle).unwrap();
+        State::new(t, BasisChange::new(r), Some(rate), None)
     }
 }
 fn main() {
