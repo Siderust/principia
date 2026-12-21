@@ -106,6 +106,7 @@ Runnable examples live under [`examples/`](examples):
 - `two_body_rk4`
 - [`mass`](examples/mass.rs)
 - [`environment`](examples/environment.rs)
+- [`disturbance`](examples/disturbance.rs) compares magnetic and gravity-gradient torques.
 - `dopri5_orbit`
 - [`thrust`](examples/thrust.rs)
 - `local_frames`
