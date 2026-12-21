@@ -23,6 +23,7 @@ pub mod error;
 pub mod frames;
 pub mod gravity;
 pub mod integrators;
+pub mod loads;
 pub mod mass;
 pub mod models;
 pub mod propagation;
