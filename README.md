@@ -111,6 +111,7 @@ Runnable examples live under [`examples/`](examples):
 - [`impulse`](examples/impulse.rs)
 - `gravity_field`
 - [`attitude`](examples/attitude.rs)
+- [`slew`](examples/slew.rs)
 - `stm_propagation`
 - [`pointing`](examples/pointing.rs)
 
