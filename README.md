@@ -92,7 +92,7 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 | State time derivative | `StateDerivative<F>` |
 | Acceleration model trait | `AccelerationModel<Ctx, S, C, F>` |
 | Acceleration Jacobian blocks | `AccelerationPartials<F>` |
-| Local trajectory frame | `LocalTrajectoryFrame` + `RTN` / `VNC` / `LVLH` |
+| Local trajectory frame | `LocalTrajectoryFrame` + `RTN` / `VNC` / `TNW` / `LVLH` |
 | Crate-level error | `PrincipiaError` |
 
 ## Examples
@@ -118,3 +118,16 @@ cargo run --example stm_propagation --all-features
 ## License
 
 AGPL-3.0-only. See [`LICENSE`](LICENSE).
+
+### Instantaneous local axes
+
+Use `frames::OrbitalFrame` and `TNW::to_parent(&state)` to map a
+`Direction<TNW>` to the state frame. TNW orders the velocity, in-plane
+normal and orbit normal axes as (V, −C, N) of VNC. The typed constructors
+require radius above 1e-9 km and speed above 1e-9 km/s. Parallel or numerically
+unresolved directions and improper rotations fail. These maps rotate free
+vectors only. They do not model derivatives of moving axes.
+
+`frames::AttitudeProvider` supplies an orientation sample with its actual
+continuous epoch. Check that epoch against the requested event time.
+Enable `astro` for the ICRS and ICRF implementations of `InertialFrame`.

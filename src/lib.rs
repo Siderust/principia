@@ -31,7 +31,7 @@ pub use covariance::{ProcessNoise, StateCovariance};
 pub use error::PrincipiaError;
 pub use frames::{
     lvlh_from_raw_km_km_s, rtn_from_raw_km_km_s, vnc_from_raw_km_km_s, LocalTrajectoryFrame, LVLH,
-    RTN, VNC,
+    RTN, TNW, VNC,
 };
 #[cfg(any(feature = "alloc", feature = "std"))]
 pub use gravity::{spherical_harmonic_acceleration, spherical_harmonic_acceleration_raw_km};
