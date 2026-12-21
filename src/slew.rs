@@ -10,7 +10,7 @@ use crate::{
     frames::InertialFrame,
     PrincipiaError as Error,
 };
-use affn::{frames::ReferenceFrame, transform::BasisChange, Rotation3};
+use affn::{cartesian::Direction, frames::ReferenceFrame, transform::BasisChange, Rotation3};
 use qtty::{
     angular::Radians,
     unit::{Radian, Second},
@@ -26,8 +26,8 @@ pub type Limit = Quantity<Per<Per<Radian, Second>, Second>>;
 pub struct Slew<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> {
     start: State<B, F, S>,
     end: State<B, F, S>,
-    axis: [f64; 3],
-    angle: f64,
+    axis: Direction<B>,
+    angle: Radians,
 }
 impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
     /// Require explicit rest at both ends and zero acceleration if specified.
@@ -37,10 +37,13 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
         speed: Speed,
         accel: Limit,
     ) -> Result<Self, Error> {
-        let dt = (end.epoch() - start.epoch()).value();
-        if [dt, speed.value(), accel.value()]
-            .iter()
-            .any(|v| !v.is_finite() || *v <= 0.)
+        let dt = end.epoch() - start.epoch();
+        if !dt.is_finite()
+            || dt <= qtty::Second::zero()
+            || !speed.is_finite()
+            || speed <= Speed::zero()
+            || !accel.is_finite()
+            || accel <= Limit::zero()
         {
             return Err(Error::InvalidParameter {
                 reason: "invalid duration or slew limits",
@@ -49,9 +52,9 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
         for s in [&start, &end] {
             if !s
                 .rate()
-                .is_some_and(|v| v.as_array().iter().all(|x| x.value() == 0.))
+                .is_some_and(|v| v.as_array().iter().all(|x| *x == Speed::zero()))
                 || s.acceleration()
-                    .is_some_and(|a| a.as_array().iter().any(|x| x.value() != 0.))
+                    .is_some_and(|a| a.as_array().iter().any(|x| *x != Limit::zero()))
             {
                 return Err(Error::InvalidParameter {
                     reason: "rest endpoints required",
@@ -66,15 +69,13 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
             .map_err(|_| Error::DegenerateGeometry {
                 reason: "relative rotation",
             })?;
-        let angle = relative.angle().value();
-        if angle >= core::f64::consts::PI - 1e-12 {
+        let angle = relative.angle();
+        if angle >= Radians::new(core::f64::consts::PI - 1e-12) {
             return Err(Error::DegenerateGeometry {
                 reason: "ambiguous half turn",
             });
         }
-        if 1.875 * angle / dt > speed.value()
-            || (10. / 3_f64.sqrt()) * angle / dt / dt > accel.value()
-        {
+        if 1.875 * angle / dt > speed || (10. / 3_f64.sqrt()) * angle / dt / dt > accel {
             return Err(Error::InvalidStepRequest {
                 reason: "duration infeasible for quintic slew",
             });
@@ -83,7 +84,11 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
             start,
             end,
             angle,
-            axis: relative.axis(),
+            axis: Direction::from_array(relative.axis()).map_err(|_| {
+                Error::DegenerateGeometry {
+                    reason: "invalid slew axis",
+                }
+            })?,
         })
     }
 }
@@ -98,23 +103,25 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Provider<B, F, S> 
                 reason: "outside slew interval",
             });
         }
-        let dt = (to - from).value();
-        let u = (t - from).value() / dt;
+        let dt = to - from;
+        // Only the dimensionless argument of the quintic is scalar.
+        let u = ((t - from) / dt).value();
         let h = u * u * u * (10. + u * (-15. + 6. * u));
         let v = 30. * u * u * (1. - u) * (1. - u) * self.angle / dt;
         let a = 60. * u * (1. - u) * (1. - 2. * u) * self.angle / dt / dt;
-        let map = if t == to {
-            self.end.basis()
-        } else if t == from || self.angle == 0. {
-            self.start.basis()
-        } else {
-            let step = Rotation3::from_axis_angle(self.axis, Radians::new(h * self.angle))
-                .map_err(|_| Error::DegenerateGeometry {
-                    reason: "invalid slew rotation",
-                })?;
-            BasisChange::new(self.start.basis().rotation() * step)
-        };
-        let [x, y, z] = self.axis;
+        let map =
+            if t == to {
+                self.end.basis()
+            } else if t == from || self.angle == Radians::zero() {
+                self.start.basis()
+            } else {
+                let step = Rotation3::from_axis_angle(self.axis.as_array(), h * self.angle)
+                    .map_err(|_| Error::DegenerateGeometry {
+                        reason: "invalid slew rotation",
+                    })?;
+                BasisChange::<B, B>::new(step).then(self.start.basis())
+            };
+        let [x, y, z] = self.axis.as_array();
         State::new(
             t,
             map,
