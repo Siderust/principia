@@ -20,6 +20,7 @@ extern crate alloc;
 pub mod attitude;
 pub mod coupled;
 pub mod covariance;
+pub mod disturbance;
 pub mod environment;
 pub mod error;
 pub mod finite_thrust;

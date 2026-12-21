@@ -108,6 +108,7 @@ Runnable examples live under [`examples/`](examples):
 - [`environment`](examples/environment.rs)
 - [`loads`](examples/loads.rs)
 - `dopri5_orbit`
+- [`disturbance`](examples/disturbance.rs) compares magnetic and gravity-gradient torques.
 - [`thrust`](examples/thrust.rs)
 - [`thrusters`](examples/thrusters.rs)
 - [`coupled`](examples/coupled.rs) compares shared-stage and independent motion.
