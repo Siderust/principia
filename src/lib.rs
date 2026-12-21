@@ -27,6 +27,7 @@ pub mod frames;
 pub mod gravity;
 pub mod impulse;
 pub mod integrators;
+pub mod loads;
 pub mod mass;
 pub mod models;
 pub mod pointing;
