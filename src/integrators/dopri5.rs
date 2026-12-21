@@ -14,15 +14,12 @@
 //!
 //! ```text
 //! error = |y5 - y4|  (element-wise)
-//! tolerance = atol + rtol * |y_n|
+//! tolerance = atol + rtol * max(|y_n|, |y_next|)
 //! step accepted if: rms(error_i / tolerance_i) ≤ 1
 //! ```
 //!
-//! ## Step control
-//!
-//! ```text
-//! h_new = h · (tol / err)^(0.2) clamped to [0.2 h, 5.0 h]
-//! ```
+//! Sinum retains PI history and the endpoint derivative across accepted
+//! steps in each interval. Independent calls to `dopri5_step` start fresh.
 //!
 //! ## Technical scope
 //!
@@ -36,57 +33,17 @@
 
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
-#[cfg(not(feature = "std"))]
-use qtty::Real;
 use qtty::{IntegratorTolerances, Second};
 use tempoch::ContinuousScale;
 
-use super::{deriv_component, rhs, state_at, state_component, AdaptiveStepper};
+use super::{
+    adapter::{self, validate_step_bounds, validate_tolerances},
+    AdaptiveStepper,
+};
 use crate::error::PrincipiaError;
 use crate::models::AccelerationModel;
 use crate::state::DynamicsState;
-
-fn validate_tolerances(tol: IntegratorTolerances) -> Result<(), PrincipiaError> {
-    if !tol.rel.value().is_finite() || tol.rel.value() <= 0.0 {
-        return Err(PrincipiaError::InvalidTolerance {
-            context: "DOPRI5: relative tolerance must be finite and positive",
-        });
-    }
-    for abs_tol in tol.abs_pos {
-        if !abs_tol.value().is_finite() || abs_tol.value() <= 0.0 {
-            return Err(PrincipiaError::InvalidTolerance {
-                context: "DOPRI5: absolute position tolerance must be finite and positive",
-            });
-        }
-    }
-    for abs_tol in tol.abs_vel {
-        if !abs_tol.value().is_finite() || abs_tol.value() <= 0.0 {
-            return Err(PrincipiaError::InvalidTolerance {
-                context: "DOPRI5: absolute velocity tolerance must be finite and positive",
-            });
-        }
-    }
-    Ok(())
-}
-
-fn validate_step_bounds(h_min: Second, h_max: Second) -> Result<(), PrincipiaError> {
-    if !h_min.value().is_finite() || h_min.value() <= 0.0 {
-        return Err(PrincipiaError::InvalidParameter {
-            reason: "DOPRI5: h_min must be finite and positive",
-        });
-    }
-    if !h_max.value().is_finite() || h_max.value() <= 0.0 {
-        return Err(PrincipiaError::InvalidParameter {
-            reason: "DOPRI5: h_max must be finite and positive",
-        });
-    }
-    if h_min.value().abs() > h_max.value().abs() {
-        return Err(PrincipiaError::InvalidParameter {
-            reason: "DOPRI5: h_min must not exceed h_max",
-        });
-    }
-    Ok(())
-}
+use sinum::ode::{AdaptiveMethod, InitialStep};
 
 /// Dormand-Prince 5(4) adaptive integrator.
 #[derive(Debug, Clone, Copy)]
@@ -202,6 +159,14 @@ where
     C: ReferenceCenter,
     F: ReferenceFrame,
 {
+    fn solver(&self) -> Option<(AdaptiveMethod, IntegratorTolerances, Second, Second)> {
+        Some((
+            AdaptiveMethod::Dopri5,
+            self.tolerances,
+            self.h_min,
+            self.h_max,
+        ))
+    }
     #[allow(clippy::type_complexity)]
     fn step<M: AccelerationModel<Ctx, S, C, F>>(
         &self,
@@ -249,165 +214,20 @@ where
     C: ReferenceCenter,
     F: ReferenceFrame,
 {
-    validate_tolerances(tol)?;
     validate_step_bounds(h_min, h_max)?;
-    if !h_try.value().is_finite() || h_try.value() == 0.0 {
-        return Err(PrincipiaError::InvalidParameter {
-            reason: "DOPRI5: trial step must be finite and non-zero",
-        });
-    }
-
-    // Butcher tableau — Dormand-Prince 5(4).
-    let c2 = 1.0 / 5.0;
-    let c3 = 3.0 / 10.0;
-    let c4 = 4.0 / 5.0;
-    let c5 = 8.0 / 9.0;
-
-    let a21 = 1.0 / 5.0;
-    let a31 = 3.0 / 40.0;
-    let a32 = 9.0 / 40.0;
-    let a41 = 44.0 / 45.0;
-    let a42 = -56.0 / 15.0;
-    let a43 = 32.0 / 9.0;
-    let a51 = 19_372.0 / 6_561.0;
-    let a52 = -25_360.0 / 2_187.0;
-    let a53 = 64_448.0 / 6_561.0;
-    let a54 = -212.0 / 729.0;
-    let a61 = 9_017.0 / 3_168.0;
-    let a62 = -355.0 / 33.0;
-    let a63 = 46_732.0 / 5_247.0;
-    let a64 = 49.0 / 176.0;
-    let a65 = -5_103.0 / 18_656.0;
-    let a71 = 35.0 / 384.0;
-    let a73 = 500.0 / 1_113.0;
-    let a74 = 125.0 / 192.0;
-    let a75 = -2_187.0 / 6_784.0;
-    let a76 = 11.0 / 84.0;
-
-    let e1 = 71.0 / 57_600.0;
-    let e3 = -71.0 / 16_695.0;
-    let e4 = 71.0 / 1_920.0;
-    let e5 = -17_253.0 / 339_200.0;
-    let e6 = 22.0 / 525.0;
-    let e7 = -1.0 / 40.0;
-
-    let h_min_abs = h_min.value().abs();
-    let h_max_abs = h_max.value().abs();
-    let sign = if h_try.value() >= 0.0 {
-        1.0_f64
-    } else {
-        -1.0_f64
-    };
-    let mut h = sign * h_try.value().abs().clamp(h_min_abs, h_max_abs);
-    let mut iters = 0u32;
-    let mut rejected = 0u32;
-
-    loop {
-        let k1 = rhs(model, s, ctx)?;
-        let k2 = rhs(model, &state_at(s, &k1.scaled(a21), h, c2 * h), ctx)?;
-        let k3 = rhs(
-            model,
-            &state_at(s, &k1.scaled(a31).add(&k2.scaled(a32)), h, c3 * h),
-            ctx,
-        )?;
-        let k4 = rhs(
-            model,
-            &state_at(
-                s,
-                &k1.scaled(a41).add(&k2.scaled(a42)).add(&k3.scaled(a43)),
-                h,
-                c4 * h,
-            ),
-            ctx,
-        )?;
-        let k5 = rhs(
-            model,
-            &state_at(
-                s,
-                &k1.scaled(a51)
-                    .add(&k2.scaled(a52))
-                    .add(&k3.scaled(a53))
-                    .add(&k4.scaled(a54)),
-                h,
-                c5 * h,
-            ),
-            ctx,
-        )?;
-        let k6 = rhs(
-            model,
-            &state_at(
-                s,
-                &k1.scaled(a61)
-                    .add(&k2.scaled(a62))
-                    .add(&k3.scaled(a63))
-                    .add(&k4.scaled(a64))
-                    .add(&k5.scaled(a65)),
-                h,
-                h,
-            ),
-            ctx,
-        )?;
-        let d7 = k1
-            .scaled(a71)
-            .add(&k3.scaled(a73))
-            .add(&k4.scaled(a74))
-            .add(&k5.scaled(a75))
-            .add(&k6.scaled(a76));
-        let s7 = state_at(s, &d7, h, h);
-        let k7 = rhs(model, &s7, ctx)?;
-
-        let err_d = k1
-            .scaled(e1)
-            .add(&k3.scaled(e3))
-            .add(&k4.scaled(e4))
-            .add(&k5.scaled(e5))
-            .add(&k6.scaled(e6))
-            .add(&k7.scaled(e7));
-
-        let mut err_norm = 0.0;
-        for i in 0..6 {
-            let err = h * deriv_component(&err_d, i);
-            let y0i = state_component(s, i);
-            let y7i = state_component(&s7, i);
-            let abs_tol = if i < 3 {
-                tol.abs_pos[i].value()
-            } else {
-                tol.abs_vel[i - 3].value()
-            };
-            // `validate_tolerances` enforces strictly positive finite absolute and
-            // relative tolerances, so the scaling denominator stays positive here.
-            let sc = abs_tol + tol.rel.value() * y0i.abs().max(y7i.abs());
-            let r = err / sc;
-            err_norm += r * r;
-        }
-        err_norm = (err_norm / 6.0).sqrt();
-
-        if err_norm <= 1.0 {
-            let h_next_raw = if err_norm == 0.0 {
-                h * 5.0
-            } else {
-                let factor = 0.9 * err_norm.powf(-0.2);
-                h * factor.clamp(0.2, 5.0)
-            };
-            let h_next = sign * h_next_raw.abs().clamp(h_min_abs, h_max_abs);
-            return Ok((s7, Second::new(h), Second::new(h_next), rejected));
-        }
-
-        rejected += 1;
-        iters += 1;
-        if iters > 50 {
-            return Err(PrincipiaError::StepControlFailed {
-                reason: "DOPRI5: step controller failed to converge after 50 iterations",
-            });
-        }
-        let factor = 0.9 * err_norm.powf(-0.2);
-        h *= factor.clamp(0.1, 0.9);
-        if h.abs() < h_min_abs {
-            return Err(PrincipiaError::StepBelowMinimum {
-                reason: "DOPRI5: step size fell below h_min; tolerances may be too tight",
-            });
-        }
-    }
+    let dt = h_try.signum() * h_try.abs().clamp(h_min, h_max);
+    let mut advance = adapter::session(
+        adapter::Settings(AdaptiveMethod::Dopri5, tol, h_min, h_max),
+        model,
+        s,
+        ctx,
+        InitialStep::Given(dt.abs()),
+        dt,
+    )?;
+    let (step, next, rejected) = advance()?.ok_or(PrincipiaError::InvalidStepRequest {
+        reason: "zero adaptive step",
+    })?;
+    Ok((step.state_end, Second::new(step.h_used), next, rejected))
 }
 
 /// Propagate `state` for `total_dt` with automatically sized DOPRI5 steps.
@@ -428,24 +248,7 @@ where
     C: ReferenceCenter,
     F: ReferenceFrame,
 {
-    validate_tolerances(tol)?;
-    let total_dt_s = total_dt.value();
-    let mut s = state;
-    let mut t = 0.0;
-    let mut h = total_dt_s.signum() * 30.0_f64.min(total_dt_s.abs());
-    let h_min = Second::new(1e-6);
-    let h_max = Second::new(86_400.0);
-    while (total_dt_s - t).abs() > 1e-9 {
-        if (t + h - total_dt_s) * total_dt_s.signum() > 0.0 {
-            h = total_dt_s - t;
-        }
-        let (s_new, h_used, h_next, _) =
-            dopri5_step(model, &s, Second::new(h), tol, h_min, h_max, ctx)?;
-        s = s_new;
-        t += h_used.value();
-        h = h_next.value();
-    }
-    Ok(s)
+    adapter::interval(AdaptiveMethod::Dopri5, model, state, total_dt, tol, ctx)
 }
 
 #[cfg(test)]

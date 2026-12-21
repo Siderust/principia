@@ -445,6 +445,11 @@ where
 }
 
 /// Propagate a state with an adaptive stepper over the interval configured in `cfg`.
+/// Built-ins retain the stepper tolerances and intersect both sets of step bounds.
+/// One Sinum session supplies accepted endpoints and cubic Hermite samples.
+/// Custom steppers use linear interpolation. Crossings use the endpoint secant
+/// fraction in detector order. A terminal detector stops after its accepted
+/// step. Multiple roots inside one step can be missed. Split discontinuities.
 #[cfg(any(feature = "alloc", feature = "std"))]
 #[allow(clippy::too_many_lines)]
 pub fn propagate<I, M, Ctx, S, C, F>(
@@ -490,52 +495,94 @@ where
         })?);
     }
 
-    let mut state = initial;
-    let mut h = direction * cfg.h0.value().abs().min(cfg.h_max.value().abs());
-    let mut next_output_t = cfg
-        .output_every
-        .map(|dt| cfg.t_start + Second::new(direction * dt.value().abs()));
-    let mut output_at_iter = cfg.output_at.iter().peekable();
+    if initial.epoch != cfg.t_start {
+        return Err(PropagationError::InvalidConfiguration(
+            PrincipiaError::InvalidPropagationConfig {
+                reason: "initial epoch differs from t_start",
+            },
+        ));
+    }
+    use crate::integrators::adapter::{session, Settings};
+    let mut solver = integrator
+        .solver()
+        .map(|(method, tol, min, max)| {
+            session(
+                Settings(method, tol, min.max(cfg.h_min), max.min(cfg.h_max)),
+                model,
+                &initial,
+                ctx,
+                sinum::ode::InitialStep::Given(cfg.h0.abs()),
+                cfg.t_end - cfg.t_start,
+            )
+        })
+        .transpose()
+        .map_err(PropagationError::StepControl)?;
+    let mut state = initial.clone();
+    let mut h = cfg.h0.abs();
+    let mut next_output_t = cfg.output_every.map(|dt| cfg.t_start + dt * direction);
+    let mut targets = cfg.output_at.clone();
+    targets.sort_by(|a, b| {
+        if direction > 0. {
+            a.partial_cmp(b)
+        } else {
+            b.partial_cmp(a)
+        }
+        .unwrap_or(core::cmp::Ordering::Equal)
+    });
+    let mut explicit = targets
+        .into_iter()
+        .filter(|t| (*t - cfg.t_start).value() * direction > 0.)
+        .peekable();
     let mut terminated = false;
-
-    while !terminated {
-        let remaining = (cfg.t_end - state.epoch).value();
-        if remaining * direction <= 1e-12 {
-            break;
-        }
-        if h.abs() > remaining.abs() {
-            h = remaining;
-        }
-        if h.abs() > cfg.h_max.value().abs() {
-            h = direction * cfg.h_max.value().abs();
-        }
-        if h.abs() < cfg.h_min.value().abs() && h.abs() < remaining.abs() {
-            return Err(PropagationError::StepBelowMinimum {
-                h_requested: h.abs(),
-                h_min: cfg.h_min.value().abs(),
-            });
-        }
-
-        if let Some(t_target) = next_output_t {
-            let to_target = (t_target - state.epoch).value();
-            if to_target.abs() > 1e-12 && to_target * direction >= 0.0 && to_target.abs() < h.abs()
-            {
-                h = to_target;
+    while !terminated && (cfg.t_end - state.epoch).value() * direction > 0. {
+        let (new_state, dense, rejected) = if let Some(advance) = solver.as_mut() {
+            let Some((step, _, rejects)) = advance().map_err(PropagationError::StepControl)? else {
+                break;
+            };
+            (step.state_end.clone(), Some(step), rejects)
+        } else {
+            let remaining = (cfg.t_end - state.epoch).abs();
+            let requested = h.min(remaining).min(cfg.h_max);
+            if requested < cfg.h_min && requested < remaining {
+                return Err(PropagationError::StepBelowMinimum {
+                    h_requested: requested.value(),
+                    h_min: cfg.h_min.value(),
+                });
             }
+            let (next, _, suggested, rejects) = integrator
+                .step(model, &state, requested * direction, ctx)
+                .map_err(PropagationError::StepControl)?;
+            h = suggested.abs();
+            (next, None, rejects)
+        };
+        let span = new_state.epoch - state.epoch;
+        if !span.is_finite() || span.value() * direction <= 0. {
+            return Err(PropagationError::StepControl(
+                PrincipiaError::InvalidStepRequest {
+                    reason: "step did not advance",
+                },
+            ));
         }
-        if let Some(&t_target) = output_at_iter.peek() {
-            let to_target = (*t_target - state.epoch).value();
-            if to_target.abs() > 1e-12 && to_target * direction >= 0.0 && to_target.abs() < h.abs()
-            {
-                h = to_target;
+        let sample = |t: Time<S>| -> Result<_, PropagationError> {
+            if t == new_state.epoch {
+                return Ok(new_state.clone());
             }
-        }
-
-        let (new_state, _h_used, h_next, rejected) = integrator
-            .step(model, &state, Second::new(h), ctx)
-            .map_err(PropagationError::StepControl)?;
+            if let Some(step) = &dense {
+                step.interpolate(t).ok_or(PropagationError::StepControl(
+                    PrincipiaError::InvalidStepRequest {
+                        reason: "output outside accepted step",
+                    },
+                ))
+            } else {
+                Ok(lerp_state(
+                    &state,
+                    &new_state,
+                    ((t - state.epoch) / span).value(),
+                ))
+            }
+        };
         steps_taken += 1;
-        steps_rejected += rejected;
+        steps_rejected = steps_rejected.saturating_add(rejected);
         if steps_taken > cfg.max_steps {
             return Err(PropagationError::MaxStepsExceeded {
                 max_steps: cfg.max_steps,
@@ -558,7 +605,7 @@ where
                 };
                 events.push(EventOccurrence {
                     event_name: ev.name(),
-                    state: lerp_state(&state, &new_state, theta),
+                    state: sample(state.epoch + span * theta)?,
                 });
                 if ev.terminal() {
                     terminated = true;
@@ -567,29 +614,32 @@ where
             g_prev[i] = g_new;
         }
 
-        if let Some(t_target) = next_output_t {
-            let crossed = (t_target - state.epoch).value() * direction >= 0.0
-                && (new_state.epoch - t_target).value() * direction >= 0.0;
-            if crossed {
-                samples.push(new_state.clone());
-                if let Some(dt) = cfg.output_every {
-                    next_output_t = Some(t_target + Second::new(direction * dt.value().abs()));
-                }
-            }
-        }
-        while let Some(&t_target) = output_at_iter.peek() {
-            let crossed = (*t_target - state.epoch).value() * direction >= 0.0
-                && (new_state.epoch - *t_target).value() * direction >= 0.0;
-            if crossed {
-                samples.push(new_state.clone());
-                output_at_iter.next();
-            } else {
+        loop {
+            let t = match (next_output_t, explicit.peek().copied()) {
+                (None, None) => break,
+                (Some(a), Some(b)) if (a - b).value() * direction > 0. => b,
+                (Some(a), _) => a,
+                (_, Some(b)) => b,
+            };
+            if (t - new_state.epoch).value() * direction > 0. {
                 break;
             }
+            samples.push(sample(t)?);
+            if Some(t) == next_output_t {
+                next_output_t = cfg.output_every.map(|dt| t + dt * direction);
+                if next_output_t == Some(t) {
+                    return Err(PropagationError::InvalidConfiguration(
+                        PrincipiaError::InvalidPropagationConfig {
+                            reason: "output spacing cannot advance",
+                        },
+                    ));
+                }
+            }
+            while explicit.peek() == Some(&t) {
+                explicit.next();
+            }
         }
-
         state = new_state;
-        h = h_next.value();
     }
 
     if samples

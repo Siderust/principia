@@ -309,6 +309,7 @@ dependencies = [
  "qtty",
  "serde",
  "serde_json",
+ "sinum",
  "tempoch-core",
 ]
 
@@ -491,6 +492,15 @@ dependencies = [
  "sha2",
  "toml",
  "walkdir",
+]
+
+[[package]]
+name = "sinum"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eecfb3d4432c2ba0ca3a48b8ace88c41d45ceb7ab46500c63d64933b2850601d"
+dependencies = [
+ "qtty",
 ]
 
 [[package]]

@@ -15,16 +15,15 @@
 //! ## Technical scope
 //!
 //! Fixed-step integrators implement [`Stepper`]; adaptive-step integrators
-//! implement [`AdaptiveStepper`] and expose the PI step-size controller
-//! internals that the [`crate::propagation`] driver needs.
-//!
-//! Internal helpers (`state_component`, `deriv_component`, `rhs`, `state_at`)
-//! are `pub(super)` and shared across all sub-modules.
+//! implement [`AdaptiveStepper`]. Sinum owns the tableaus, error estimators
+//! and controllers. Principia binds elapsed seconds to the original epoch,
+//! geometry, physical tolerances and model context.
 //!
 //! ## References
 //!
 //! * Hairer, Nørsett, Wanner, *Solving Ordinary Differential Equations I*, §II.
 
+pub(crate) mod adapter;
 pub mod dop853;
 pub mod dopri5;
 pub mod rk4;
@@ -70,6 +69,19 @@ where
     C: ReferenceCenter,
     F: ReferenceFrame,
 {
+    /// Built-in solver settings for persistent interval propagation.
+    /// Custom steppers retain the single-step contract by default.
+    #[doc(hidden)]
+    fn solver(
+        &self,
+    ) -> Option<(
+        sinum::ode::AdaptiveMethod,
+        IntegratorTolerances,
+        Second,
+        Second,
+    )> {
+        None
+    }
     /// Attempt a single step of size `h_try` with automatic error control.
     #[allow(clippy::type_complexity)]
     fn step<M: AccelerationModel<Ctx, S, C, F>>(
@@ -84,37 +96,6 @@ where
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared internal helpers
 // ─────────────────────────────────────────────────────────────────────────────
-
-#[inline]
-pub(super) fn state_component<S, C, F>(s: &DynamicsState<S, C, F>, i: usize) -> f64
-where
-    S: ContinuousScale,
-    C: ReferenceCenter,
-    F: ReferenceFrame,
-{
-    match i {
-        0 => s.position.x().value(),
-        1 => s.position.y().value(),
-        2 => s.position.z().value(),
-        3 => s.velocity.x().value(),
-        4 => s.velocity.y().value(),
-        5 => s.velocity.z().value(),
-        _ => panic!("index {i} out of range [0,5]"),
-    }
-}
-
-#[inline]
-pub(super) fn deriv_component<F: ReferenceFrame>(d: &StateDerivative<F>, i: usize) -> f64 {
-    match i {
-        0 => d.vel.x().value(),
-        1 => d.vel.y().value(),
-        2 => d.vel.z().value(),
-        3 => d.acc.x().value(),
-        4 => d.acc.y().value(),
-        5 => d.acc.z().value(),
-        _ => panic!("index {i} out of range [0,5]"),
-    }
-}
 
 /// Evaluate the RHS: `[v, a(s, ctx)]`.
 #[inline]
@@ -133,25 +114,6 @@ where
         s.velocity,
         model.acceleration(s, ctx)?,
     ))
-}
-
-/// Build an intermediate RK stage state:
-/// `y_i = s + h · d`,  `epoch_i = s.epoch + dt`.
-#[inline]
-pub(super) fn state_at<S, C, F>(
-    s: &DynamicsState<S, C, F>,
-    d: &StateDerivative<F>,
-    h: f64,
-    dt: f64,
-) -> DynamicsState<S, C, F>
-where
-    S: ContinuousScale,
-    C: ReferenceCenter,
-    F: ReferenceFrame,
-{
-    let mut next = s.advance(d, Second::new(h));
-    next.epoch = s.epoch + Second::new(dt);
-    next
 }
 
 // Re-export tolerances for integrator users.

@@ -109,126 +109,34 @@ fn mat6_mul(a: &[[f64; 6]; 6], b: &[[f64; 6]; 6]) -> [[f64; 6]; 6] {
     c
 }
 
-fn mat6_scale(m: &[[f64; 6]; 6], s: f64) -> [[f64; 6]; 6] {
-    let mut out = [[0.0; 6]; 6];
-    for i in 0..6 {
-        for j in 0..6 {
-            out[i][j] = m[i][j] * s;
-        }
-    }
-    out
-}
-
-fn mat6_add(a: &[[f64; 6]; 6], b: &[[f64; 6]; 6]) -> [[f64; 6]; 6] {
-    let mut c = [[0.0; 6]; 6];
-    for i in 0..6 {
-        for j in 0..6 {
-            c[i][j] = a[i][j] + b[i][j];
-        }
-    }
-    c
-}
-
-#[allow(clippy::needless_range_loop)]
 fn identity_6x6() -> [[f64; 6]; 6] {
     let mut m = [[0.0; 6]; 6];
-    for i in 0..6 {
-        m[i][i] = 1.0;
+    for (i, row) in m.iter_mut().enumerate() {
+        row[i] = 1.0;
     }
     m
 }
 
-fn variational_derivative<M, Ctx, S, C, F>(
-    model: &M,
-    state: &DynamicsState<S, C, F>,
-    phi: &[[f64; 6]; 6],
-    ctx: &Ctx,
-) -> Result<([f64; 6], [[f64; 6]; 6]), PrincipiaError>
-where
-    M: AccelerationModel<Ctx, S, C, F>,
-    S: ContinuousScale,
-    C: ReferenceCenter,
-    F: ReferenceFrame,
-{
-    let acc = model.acceleration(state, ctx)?;
-    let dy = [
-        state.velocity.x().value(),
-        state.velocity.y().value(),
-        state.velocity.z().value(),
-        acc.x().value(),
-        acc.y().value(),
-        acc.z().value(),
-    ];
-    let partials = model.partials(state, ctx)?;
-    Ok((dy, mat6_mul(&build_a_matrix(&partials), phi)))
-}
-
-fn advance_state<S, C, F>(
-    state: &DynamicsState<S, C, F>,
-    dy: &[f64; 6],
-    h: f64,
-) -> DynamicsState<S, C, F>
-where
-    S: ContinuousScale,
-    C: ReferenceCenter,
-    F: ReferenceFrame,
-    C::Params: Clone,
-{
-    DynamicsState::new(
-        state.epoch,
-        affn::cartesian::Position::<C, F, qtty::unit::Kilometer>::new_with_params(
-            state.position.center_params().clone(),
-            state.position.x().value() + h * dy[0],
-            state.position.y().value() + h * dy[1],
-            state.position.z().value() + h * dy[2],
-        ),
-        affn::cartesian::Velocity::<F, qtty::KmPerSecond>::new(
-            state.velocity.x().value() + h * dy[3],
-            state.velocity.y().value() + h * dy[4],
-            state.velocity.z().value() + h * dy[5],
-        ),
-    )
-}
-
-fn advance_state_with_epoch<S, C, F>(
-    state: &DynamicsState<S, C, F>,
-    dy: &[f64; 6],
-    h: f64,
-) -> DynamicsState<S, C, F>
-where
-    S: ContinuousScale,
-    C: ReferenceCenter,
-    F: ReferenceFrame,
-    C::Params: Clone,
-{
-    let mut next = advance_state(state, dy, h);
-    next.epoch = state.epoch + Second::new(h);
-    next
-}
-
-fn rk4_combine_vec(k1: &[f64; 6], k2: &[f64; 6], k3: &[f64; 6], k4: &[f64; 6]) -> [f64; 6] {
-    let mut out = [0.0; 6];
-    for i in 0..6 {
-        out[i] = (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]) / 6.0;
+// STM rows and columns follow the existing Cartesian km, km/s order.
+// Each derivative entry is the corresponding STM entry per second.
+struct Tangent([[f64; 6]; 6]);
+impl sinum::ode::OdeState<Second> for Tangent {
+    type Derivative = [[f64; 6]; 6];
+    type Increment = [[f64; 6]; 6];
+    fn increment(d: &Self::Derivative, h: Second) -> Self::Increment {
+        sinum::ode::Linear::scaled(d, h.value())
     }
-    out
-}
-
-fn rk4_combine_mat(
-    k1: &[[f64; 6]; 6],
-    k2: &[[f64; 6]; 6],
-    k3: &[[f64; 6]; 6],
-    k4: &[[f64; 6]; 6],
-) -> [[f64; 6]; 6] {
-    let mut out = [[0.0; 6]; 6];
-    for i in 0..6 {
-        for j in 0..6 {
-            out[i][j] = (k1[i][j] + 2.0 * k2[i][j] + 2.0 * k3[i][j] + k4[i][j]) / 6.0;
-        }
+    fn shifted(&self, d: &Self::Increment) -> Self {
+        Self(sinum::ode::Linear::plus(&self.0, d))
     }
-    out
+    fn difference(&self, b: &Self) -> Self::Increment {
+        use sinum::ode::Linear;
+        self.0.plus(&b.0.scaled(-1.))
+    }
+    fn is_finite(&self) -> bool {
+        sinum::ode::Linear::is_finite(&self.0)
+    }
 }
-
 #[allow(clippy::type_complexity)]
 fn variational_rk4_step<M, Ctx, S, C, F>(
     model: &M,
@@ -244,24 +152,18 @@ where
     F: ReferenceFrame,
     C::Params: Clone,
 {
-    let h_s = h.value();
-    let half = 0.5 * h_s;
-    let (dy1, dphi1) = variational_derivative(model, state, phi, ctx)?;
-    let state2 = advance_state(state, &dy1, half);
-    let phi2 = mat6_add(phi, &mat6_scale(&dphi1, half));
-    let (dy2, dphi2) = variational_derivative(model, &state2, &phi2, ctx)?;
-    let state3 = advance_state(state, &dy2, half);
-    let phi3 = mat6_add(phi, &mat6_scale(&dphi2, half));
-    let (dy3, dphi3) = variational_derivative(model, &state3, &phi3, ctx)?;
-    let state4 = advance_state(state, &dy3, h_s);
-    let phi4 = mat6_add(phi, &mat6_scale(&dphi3, h_s));
-    let (dy4, dphi4) = variational_derivative(model, &state4, &phi4, ctx)?;
-    let dy = rk4_combine_vec(&dy1, &dy2, &dy3, &dy4);
-    let dphi = rk4_combine_mat(&dphi1, &dphi2, &dphi3, &dphi4);
-    Ok((
-        advance_state_with_epoch(state, &dy, h_s),
-        mat6_add(phi, &mat6_scale(&dphi, h_s)),
-    ))
+    use crate::integrators::adapter::{fixed, Pair, Phase};
+    let y = fixed(
+        Pair(Phase::from_state(state), Tangent(*phi)),
+        h,
+        |x, Pair(motion, stm)| {
+            let stage = motion.at(state, x);
+            let dy = crate::integrators::rhs(model, &stage, ctx)?;
+            let a = build_a_matrix(&model.partials(&stage, ctx)?);
+            Ok(Pair(dy, mat6_mul(&a, &stm.0)))
+        },
+    )?;
+    Ok((y.0.at(state, h), y.1 .0))
 }
 
 /// Propagate the nonlinear state and STM over `dt` using a conservative default step.

@@ -32,7 +32,7 @@ No time-scale conversion is performed inside principia; callers must supply a co
 
 `principia` is domain-agnostic: it contains no constants for specific celestial bodies (no Earth GM, no Moon radius).  
 Body-specific constants belong in `siderust`.  
-`principia` depends only on `qtty` (units), `tempoch` (time), and `affn` (coordinates).
+`principia` uses [Sinum](https://github.com/Siderust/sinum) for ODE integration alongside `qtty` (units), `tempoch` (time), and `affn` (coordinates).
 
 ## Layering
 
@@ -102,6 +102,7 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 Runnable examples live under [`examples/`](examples):
 
 - [`surface`](examples/surface.rs)
+- [`solver_parity`](examples/solver_parity.rs) checks the three Sinum adapters against a circular orbit.
 - `two_body_rk4`
 - [`mass`](examples/mass.rs)
 - [`environment`](examples/environment.rs)
@@ -141,3 +142,19 @@ vectors only. They do not model derivatives of moving axes.
 `frames::AttitudeProvider` supplies an orientation sample with its actual
 continuous epoch. Check that epoch against the requested event time.
 Enable `astro` for the ICRS and ICRF implementations of `InertialFrame`.
+
+
+### Integration backend
+
+Sinum 0.5.1 owns the explicit Runge–Kutta methods and adaptive controllers.
+Principia supplies a typed Cartesian phase, elapsed seconds, epoch and center,
+RMS normalization with separate absolute tolerances per component, and the
+augmented state for variational RK4. Interval calls retain slope and controller
+history. The corrected DOP853 8(5,3) estimator can change step counts.
+The public step facades and serialized endpoint/slope layout are unchanged.
+
+Built-in adaptive propagation samples accepted steps with cubic Hermite
+interpolation, including for dense output and estimated crossing times.
+Detector order and terminal-step semantics are preserved. Output requests
+no longer split steps. Set a maximum step appropriate for event separation
+and interpolation accuracy. Split at discontinuities.

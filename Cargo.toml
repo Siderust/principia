@@ -21,6 +21,7 @@ serde = ["dep:serde", "alloc", "qtty/serde", "affn/serde", "tempoch/serde"]
 astro = ["affn/astro"]
 
 [dependencies]
+sinum = { version = "0.5.1", default-features = false, features = ["ode"] }
 qtty = { version = "0.10.1", default-features = false, features = ["satellite"] }
 affn = { version = "0.13", default-features = false }
 tempoch = { package = "tempoch-core", version = "0.12.1", default-features = false, features = ["alloc"] }
