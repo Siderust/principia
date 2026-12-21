@@ -20,6 +20,7 @@ extern crate alloc;
 pub mod covariance;
 pub mod environment;
 pub mod error;
+pub mod force;
 pub mod frames;
 pub mod gravity;
 pub mod integrators;
