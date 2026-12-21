@@ -103,6 +103,7 @@ Runnable examples live under [`examples/`](examples):
 - `dopri5_orbit`
 - `local_frames`
 - `gravity_field`
+- [`attitude`](examples/attitude.rs)
 - `stm_propagation`
 
 Run them with:

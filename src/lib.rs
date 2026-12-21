@@ -17,6 +17,7 @@
 #[cfg(any(feature = "alloc", feature = "std", test))]
 extern crate alloc;
 
+pub mod attitude;
 pub mod covariance;
 pub mod error;
 pub mod frames;
