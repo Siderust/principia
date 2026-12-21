@@ -18,7 +18,7 @@
 //! ```
 //!
 //! This is the numerical companion to the analytic two-body propagation in
-//! [`keplerian`]; both are deliberate and have no runtime dependency on
+//! [`apside`](https://github.com/Siderust/apside); both are deliberate and have no runtime dependency on
 //! each other.
 //!
 //! ## Technical scope

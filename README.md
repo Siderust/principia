@@ -13,7 +13,7 @@ variational equations / STM, covariance transport, local trajectory
 frames, and gravity-field kernels.
 
 `principia` is the **numerical** companion to
-[`keplerian`](https://github.com/Siderust/keplerian) (analytic
+[`apside`](https://github.com/Siderust/apside) (analytic
 Kepler / conic mechanics). Both build on the typed primitives in
 [`qtty`](https://github.com/Siderust/qtty),
 [`affn`](https://github.com/Siderust/affn), and
@@ -21,7 +21,9 @@ Kepler / conic mechanics). Both build on the typed primitives in
 
 ## Unit conventions
 
-All internal computations use kilometres (km) for distance and km s⁻¹ for velocity.  
+Translational states use kilometres (km) and km s⁻¹.
+Mass is in kg, signed flow in kg/s and applied force in N. The mass
+adapter converts N/kg to km s⁻². Effective exhaust speed is in m/s.
 Gravitational parameters are in km³ s⁻².  
 Time is in seconds via [`tempoch`] typed instants; no raw epoch floats appear in public APIs.  
 No time-scale conversion is performed inside principia; callers must supply a consistent epoch.
@@ -37,7 +39,7 @@ Body-specific constants belong in `siderust`.
 ```text
 qtty + affn + tempoch
         |
-        +--> keplerian   # analytic Kepler / conic mechanics
+        +--> apside   # analytic Kepler / conic mechanics
         |
         +--> principia   # numerical Newtonian dynamics + propagation
                     |
@@ -100,6 +102,7 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 Runnable examples live under [`examples/`](examples):
 
 - `two_body_rk4`
+- [`mass`](examples/mass.rs)
 - `dopri5_orbit`
 - `local_frames`
 - `gravity_field`

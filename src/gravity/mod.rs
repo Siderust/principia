@@ -30,7 +30,7 @@ use qtty::dynamics::GravitationalParameter;
 use qtty::length::Kilometers;
 #[cfg(any(feature = "alloc", feature = "std"))]
 use qtty::unit::Kilometer;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "alloc", not(feature = "std")))]
 use qtty::Real;
 
 use crate::error::PrincipiaError;
