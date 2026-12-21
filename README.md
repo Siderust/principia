@@ -108,6 +108,7 @@ Runnable examples live under [`examples/`](examples):
 - [`loads`](examples/loads.rs)
 - `dopri5_orbit`
 - [`thrust`](examples/thrust.rs)
+- [`thrusters`](examples/thrusters.rs)
 - `local_frames`
 - [`impulse`](examples/impulse.rs)
 - `gravity_field`
