@@ -9,13 +9,11 @@
 //! Drag and radiation are incident momentum fluxes in Pa. Environment
 //! data (including shadow geometry) must be evaluated at the stage epoch.
 use crate::{
-    mass::Force,
+    force::{along, Force},
     state::{Acceleration, Position, Velocity},
     AccelerationModel, DynamicsState, PrincipiaError as Error,
 };
 use affn::{cartesian::Direction, centers::ReferenceCenter, frames::ReferenceFrame};
-#[cfg(not(feature = "std"))]
-use qtty::Real;
 use qtty::{
     area::SquareMeters, density::KilogramsPerCubicMeter, pressure::Pascals, DragCoefficient,
     GravitationalParameter, SrpCoefficient,
@@ -47,34 +45,41 @@ where
     ) -> Result<Acceleration<F>, Error> {
         let sample = provider(state.epoch)?;
         if sample.epoch != state.epoch
-            || sample.position.center_params() != state.position.center_params()
-            || !self.0.value().is_finite()
-            || self.0.value() <= 0.
+            || !self.0.is_finite()
+            || self.0 <= GravitationalParameter::zero()
         {
             return Err(Error::InvalidParameter {
-                reason: "incompatible third-body epoch, center or gravity",
+                reason: "incompatible third-body epoch or gravity",
             });
         }
-        let field = |r: [f64; 3]| {
-            let d = r.iter().map(|x| x * x).sum::<f64>().sqrt();
-            if d <= 0. || !d.is_finite() {
+        let separation =
+            sample
+                .position
+                .checked_sub(&state.position)
+                .map_err(|_| Error::InvalidParameter {
+                    reason: "incompatible third-body center",
+                })?;
+        let field = |r: affn::cartesian::Displacement<F, qtty::unit::Kilometer>| {
+            let d = r.magnitude();
+            if d <= qtty::length::Kilometers::zero() || !d.is_finite() {
                 return Err(Error::DegenerateGeometry {
                     reason: "singular third-body separation",
                 });
             }
-            Ok(r.map(|x| self.0.value() / d / d * (x / d)))
+            let strength = (self.0 / d / d).to::<qtty::KmPerSecondSquared>();
+            Ok(Acceleration::<F>::from_array(
+                r.as_array().map(|x| strength * (x / d)),
+            ))
         };
-        let q = sample.position.as_array().map(|x| x.value());
-        let r = state.position.as_array().map(|x| x.value());
-        let direct = field(core::array::from_fn(|i| q[i] - r[i]))?;
-        let origin = field(q)?;
-        let [x, y, z]: [f64; 3] = core::array::from_fn(|i| direct[i] - origin[i]);
-        if ![x, y, z].iter().all(|v| v.is_finite()) {
+        let origin_to_source =
+            affn::cartesian::Displacement::from_array(*sample.position.as_array());
+        let acceleration = field(separation)? - field(origin_to_source)?;
+        if !acceleration.is_finite() {
             return Err(Error::NonFiniteValue {
                 context: "third-body acceleration",
             });
         }
-        Ok(Acceleration::new(x, y, z))
+        Ok(acceleration)
     }
 }
 
@@ -91,8 +96,8 @@ pub trait Environment<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame>
     /// None denotes a zero flux with no defined direction (e.g. zero flow).
     fn incident(&self, state: &DynamicsState<S, C, F>) -> Result<Option<Incident<F>>, Error>;
 }
-fn valid(x: f64) -> Result<(), Error> {
-    if x.is_finite() && x >= 0. {
+fn valid<U: qtty::Unit>(x: qtty::Quantity<U>) -> Result<(), Error> {
+    if x.is_finite() && x >= qtty::Quantity::zero() {
         Ok(())
     } else {
         Err(Error::InvalidParameter {
@@ -108,24 +113,27 @@ impl<F: ReferenceFrame> Incident<F> {
         density: KilogramsPerCubicMeter,
         cd: DragCoefficient,
     ) -> Result<Option<Self>, Error> {
-        valid(density.value())?;
-        valid(cd.value())?;
-        let speed = relative.magnitude().value() * 1000.;
+        valid(density)?;
+        let cd = qtty::dimensionless::Ratios::new(cd.value());
+        valid(cd)?;
+        let speed = relative.magnitude();
         valid(speed)?;
-        if speed == 0. {
+        if speed == qtty::Quantity::zero() {
             return Ok(None);
         }
+        // Affn accepts scalar direction components. Remove units only after
+        // forming dimensionless ratios in the original velocity frame.
         let source =
-            Direction::from_array(relative.as_array().map(|x| x.value())).map_err(|_| {
-                Error::DegenerateGeometry {
+            Direction::from_array((relative / speed).as_array().map(qtty::Quantity::value))
+                .map_err(|_| Error::DegenerateGeometry {
                     reason: "invalid wind",
-                }
-            })?;
-        let p = 0.5 * density.value() * speed * speed * cd.value();
+                })?;
+        let speed = speed.to::<qtty::Per<qtty::unit::Meter, qtty::unit::Second>>();
+        let p = (density * 0.5 * speed * speed * cd).to::<qtty::unit::Pascal>();
         valid(p)?;
         Ok(Some(Self {
             source,
-            pressure: Pascals::new(p),
+            pressure: p,
         }))
     }
     /// Radiation pressure away from the source. Exposure is the externally
@@ -136,19 +144,31 @@ impl<F: ReferenceFrame> Incident<F> {
         cr: SrpCoefficient,
         exposure: f64,
     ) -> Result<Self, Error> {
-        valid(flux.value())?;
-        valid(cr.value())?;
+        valid(flux)?;
+        let cr = qtty::dimensionless::Ratios::new(cr.value());
+        valid(cr)?;
         if !(0. ..=1.).contains(&exposure) {
             return Err(Error::InvalidParameter {
                 reason: "invalid illumination fraction",
             });
         }
-        let p = flux.value() * exposure * cr.value();
+        let p = flux * exposure * cr;
         valid(p)?;
         Ok(Self {
             source,
-            pressure: Pascals::new(p),
+            pressure: p,
         })
+    }
+    /// Express this incident flux in another frame at the same epoch.
+    /// Pressure is scalar. Only the source direction rotates.
+    pub fn in_frame<B: ReferenceFrame>(
+        self,
+        map: affn::transform::BasisChange<F, B>,
+    ) -> Incident<B> {
+        Incident {
+            source: map.apply_direction(self.source),
+            pressure: self.pressure,
+        }
     }
     /// Unit direction toward the source, used for projection.
     pub fn toward_source(self) -> Direction<F> {
@@ -156,11 +176,8 @@ impl<F: ReferenceFrame> Incident<F> {
     }
     /// Resultant in newtons away from the source.
     pub fn force(self, projected: SquareMeters) -> Result<Force<F>, Error> {
-        valid(projected.value())?;
-        let magnitude = self.pressure.value() * projected.value();
-        valid(magnitude)?;
-        let [x, y, z] = self.source.as_array().map(|v| -v * magnitude);
-        Ok(Force::new(x, y, z))
+        valid(projected)?;
+        along(self.source, -(self.pressure * projected).to())
     }
 }
 
@@ -183,7 +200,7 @@ impl<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame, E: Environment<S
         state: &DynamicsState<S, C, F>,
         environment: &E,
     ) -> Result<Acceleration<F>, Error> {
-        valid(self.area.value())?;
+        valid(self.area)?;
         let zero = Acceleration::new(0., 0., 0.);
         match environment.incident(state)? {
             Some(incident) => self.mass.acceleration(incident.force(self.area)?, zero),

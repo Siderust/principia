@@ -96,3 +96,21 @@ fn pressure_adapter() {
     s.velocity = Velocity::new(0., 0., 0.);
     assert_eq!(model.acceleration(&s, &Wind).unwrap().x().value(), 0.);
 }
+
+#[test]
+fn oblique_wind_and_invalid_coefficients() {
+    let wind = Velocity::<Space>::new(0.003, 0.004, 0.);
+    let rho = KilogramsPerCubicMeter::new(2.);
+    let drag = |cd| Incident::drag(wind, rho, DragCoefficient::new(cd));
+    let force = drag(1.)
+        .unwrap()
+        .unwrap()
+        .force(SquareMeters::one())
+        .unwrap();
+    // 5 m/s gives 25 Pa, resolved against the 3-4-5 velocity direction.
+    let tol = qtty::force::Newtons::new(1e-12);
+    assert!((force.x() + qtty::force::Newtons::new(15.)).abs() < tol);
+    assert!((force.y() + qtty::force::Newtons::new(20.)).abs() < tol);
+    assert!(drag(-1.).is_err());
+    assert!(drag(f64::NAN).is_err());
+}
