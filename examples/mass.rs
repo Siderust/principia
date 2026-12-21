@@ -51,3 +51,23 @@ fn main() {
 fn constant_flow() {
     main()
 }
+
+#[test]
+fn signed_force_and_error_scales() {
+    use affn::cartesian::Direction;
+    use principia::force::along;
+    use qtty::force::Newtons;
+    let axis = Direction::<RTN>::new(0., 1., 0.).unwrap();
+    assert_eq!(
+        along(axis, Newtons::new(-2.)).unwrap().y(),
+        Newtons::new(-2.)
+    );
+    assert!(along(axis, Newtons::new(f64::INFINITY)).is_err());
+    let scale = (Kilometers::one(), KmPerSeconds::one(), Kg::new(0.5));
+    assert_eq!(
+        error_norm((scale.0, scale.1, Kg::new(-1.)), scale).unwrap(),
+        2.
+    );
+    assert!(error_norm(scale, (scale.0, scale.1, Kg::zero())).is_err());
+    assert!(error_norm((Kilometers::new(f64::NAN), scale.1, scale.2), scale).is_err());
+}
