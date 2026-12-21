@@ -36,6 +36,15 @@ pub fn apply<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame>(
     let mass = match burn {
         None => before.mass,
         Some(engine) => {
+            // A small burn may round the mass ratio to one. Even then a dry
+            // vehicle cannot execute a nonzero propulsive increment.
+            if before.mass.dry() == Some(before.mass.total())
+                && delta.as_array().iter().any(|v| v.value() != 0.)
+            {
+                return Err(PrincipiaError::InvalidParameter {
+                    reason: "no propellant for impulse",
+                });
+            }
             let dv = delta.magnitude().value();
             let ratio = (-dv * 1000. / engine.speed().value()).exp();
             Mass::new(

@@ -43,6 +43,12 @@ fn main() {
         assert!(apply(&s, Velocity::new(bad, 0., 0.), engine).is_err());
     }
     assert_eq!(s.motion.velocity.x().value(), 0.);
+    let dry = MassiveState {
+        motion: s.motion,
+        mass: Mass::new(Kg::new(30.), Some(Kg::new(30.))).unwrap(),
+    };
+    assert!(apply(&dry, Velocity::new(1e-18, 0., 0.), engine).is_err());
+    assert!(apply(&dry, Velocity::new(0., 0., 0.), engine).is_ok());
 }
 #[test]
 fn reset() {
