@@ -103,6 +103,7 @@ Runnable examples live under [`examples/`](examples):
 - `two_body_rk4`
 - [`mass`](examples/mass.rs)
 - `dopri5_orbit`
+- [`thrust`](examples/thrust.rs)
 - `local_frames`
 - `gravity_field`
 - `stm_propagation`
