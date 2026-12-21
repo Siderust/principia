@@ -44,11 +44,11 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> State<B, F, S> {
         acceleration: Option<AngularAcceleration<B>>,
     ) -> Result<Self, Error> {
         let (hi, lo) = epoch.raw_seconds_pair();
-        if !hi.value().is_finite()
-            || !lo.value().is_finite()
+        if !hi.is_finite()
+            || !lo.is_finite()
             || (rate.is_none() && acceleration.is_some())
-            || rate.is_some_and(|v| v.as_array().iter().any(|x| !x.value().is_finite()))
-            || acceleration.is_some_and(|v| v.as_array().iter().any(|x| !x.value().is_finite()))
+            || rate.is_some_and(|v| !v.is_finite())
+            || acceleration.is_some_and(|v| !v.is_finite())
         {
             return Err(Error::InvalidParameter {
                 reason: "invalid epoch or angular derivatives",
