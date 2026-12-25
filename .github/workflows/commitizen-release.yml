@@ -26,4 +26,4 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          bash .github/devops/scripts/check-release.sh "$PR_BASE" "$PR_HEAD" CHANGELOG.md
+          bash .github/devops/scripts/check-release.sh "$PR_BASE" "$PR_HEAD" CHANGELOG.md portable/Cargo.toml
