@@ -27,6 +27,7 @@ pub mod finite_thrust;
 pub mod force;
 pub mod frames;
 pub mod gravity;
+pub mod hybrid;
 pub mod impulse;
 pub mod integrators;
 pub mod loads;

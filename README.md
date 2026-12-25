@@ -119,6 +119,7 @@ Runnable examples live under [`examples/`](examples):
 - [`attitude`](examples/attitude.rs)
 - [`slew`](examples/slew.rs)
 - `stm_propagation`
+- [`hybrid`](examples/hybrid.rs) checks burn and event sensitivities.
 - [`pointing`](examples/pointing.rs)
 
 Run them with:
