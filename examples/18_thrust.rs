@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Constant pulse, opposing engines and a linear ramp.
+
 use affn::cartesian::Direction;
 use principia::Epoch as Time;
 use principia::{finite_thrust::*, mass::*, RTN};
 use qtty::{acceleration::MetersPerSecondSquared, Second};
 use tempoch::TT;
+
 fn main() {
     let t = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
     let end = principia::epoch::shift(t, Second::new(10.)).unwrap();
@@ -56,7 +61,10 @@ fn main() {
     assert!(
         (dv - qtty::KmPerSeconds::new((10_f64 / 9.).ln())).abs() < qtty::KmPerSeconds::new(2e-10)
     );
+
+    println!("Delta-v from the 10 s pulse = {:.9} km/s", dv.value());
 }
+
 #[test]
 fn pulse() {
     main()

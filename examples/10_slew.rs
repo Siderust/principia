@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! One radian in two seconds, with analytic interior extrema.
+
 mod common;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
@@ -9,6 +13,7 @@ use principia::{
     slew::*,
 };
 use tempoch::TT;
+
 fn main() {
     let point = |t, theta, w| {
         State::<Body, Space, TT>::new(
@@ -55,7 +60,13 @@ fn main() {
             .value(),
         0.
     );
+
+    println!(
+        "Midpoint angular rate about Z = {} rad/s",
+        at(1.).rate().unwrap().z().value()
+    );
 }
+
 #[test]
 fn extrema() {
     main()

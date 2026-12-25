@@ -47,9 +47,12 @@ fn main() -> Result<(), principia::PrincipiaError> {
     let (final_state, phi) = propagate_stm_with(&model, initial, quarter_period, &(), &config)?;
 
     println!(
-        "Final state after quarter orbit: {:?}",
-        final_state.position.as_array()
+        "Position after a quarter orbit [km]: {:?}",
+        final_state.position.as_array().map(qtty::Quantity::value)
     );
-    println!("STM first row: {:?}", phi.as_array()[0]);
+    println!(
+        "STM first row (position derivatives [1], velocity derivatives [s]): {:?}",
+        phi.as_array()[0]
+    );
     Ok(())
 }

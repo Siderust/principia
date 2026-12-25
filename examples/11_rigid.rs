@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::print_stdout)]
+
 //! SI reference bodies. Verify free asymmetric rotation and forced spin.
+
 mod common;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
@@ -10,6 +14,7 @@ use principia::{
 };
 use qtty::Second;
 type Sample = State<Body, Space, tempoch::TT>;
+
 fn main() {
     let principal = |p: [f64; 3]| Inertia::<Body>::principal(p.map(Moment::new));
     for p in [[0., 1., 1.], [1., 1., 3.], [1., f64::NAN, 1.]] {
@@ -77,7 +82,13 @@ fn main() {
         .acceleration(Rate::new(0., 0., 0.), Torque::new(2., 0.5, 0.))
         .unwrap();
     assert!((a.x().value() - 1.).abs() < 1e-14);
+
+    println!(
+        "Forced rotation ends at {:.6} rad/s about Z",
+        forced.rate().unwrap().z().value()
+    );
 }
+
 #[test]
 fn euler() {
     main()

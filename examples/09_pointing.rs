@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Rotate body X onto inertial Y while preserving Z.
+
 mod common;
 use affn::cartesian::Direction;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
 use principia::{attitude::evaluate, pointing::*};
+
 fn main() {
     let t = epoch(0.);
     let fixed = Fixed::<Body, Space>(BasisChange::new(Rotation3::IDENTITY));
@@ -25,7 +30,10 @@ fn main() {
     for bad in [y, -y, Direction::new(1e-9, 1., 0.).unwrap()] {
         assert!(solve(bad, Alignment::Projected).is_err())
     }
+
+    println!("Exact alignment maps body X to inertial Y and preserves Z. The skew target requires projection.");
 }
+
 #[test]
 fn constraints() {
     main()

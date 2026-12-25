@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::print_stdout)]
+
 //! A fixed 1 kg body in free flight with a body-fixed force and feedback torque.
+
 mod common;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
@@ -18,6 +22,7 @@ use principia::{
 use qtty::{angular::Radians, length::Kilometers, KmPerSeconds, Second};
 type Motion = DynamicsState<tempoch::TT, (), Space>;
 type Attitude = State<Body, Space, tempoch::TT>;
+
 fn main() {
     let basis = BasisChange::new(Rotation3::IDENTITY);
     let vehicle = Vehicle {
@@ -75,7 +80,13 @@ fn main() {
     assert!(start.reset(prescribed, attitude(0.1, 0.)).is_err());
     assert!(start.reset(m, attitude(0., 1.)).is_ok());
     assert!(Sample::new(m, attitude(1., 0.)).is_err());
+
+    println!(
+        "With feedback, the body Z rate after 0.1 s is {:.6} rad/s",
+        driven.attitude().rate().unwrap().z().value()
+    );
 }
+
 #[test]
 fn feedback() {
     main()

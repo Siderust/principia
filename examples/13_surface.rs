@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Two equal forces on opposite arms.
+
 mod common;
 #[path = "common/quarter_turn.rs"]
 mod quarter_turn;
@@ -9,6 +13,7 @@ use common::{epoch, Body};
 use principia::{mass::Force, surface::*};
 use qtty::area::SquareMeters;
 use quarter_turn::QuarterTurn;
+
 fn main() {
     let arm = |x| Arm::<Body>::new(Vector::new(x, 0., 0.));
     let force = Force::new(0., 3., 0.);
@@ -38,7 +43,14 @@ fn main() {
         0.
     );
     assert!(Surface::new(SquareMeters::new(0.), None, arm(0.).unwrap()).is_err());
+
+    println!(
+        "Combined force along Y = {} N, torque about Z = {} N m",
+        sum.force.y().value(),
+        sum.torque.z().value()
+    );
 }
+
 #[test]
 fn moments() {
     main()

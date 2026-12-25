@@ -98,7 +98,13 @@ fn main() -> Result<(), PrincipiaError> {
         Kilometers::new(100.0),
     )?;
 
-    println!("Degree-0 acceleration: {:?}", central.as_array());
-    println!("Degree-2 acceleration: {:?}", with_j2.as_array());
+    println!(
+        "Degree-0 acceleration [km/s²]: {:?}",
+        central.as_array().map(qtty::Quantity::value)
+    );
+    println!(
+        "Degree-2 acceleration [km/s²]: {:?}",
+        with_j2.as_array().map(qtty::Quantity::value)
+    );
     Ok(())
 }

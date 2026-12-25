@@ -3,12 +3,11 @@
 
 #![allow(clippy::print_stdout)]
 
-//! Adaptive two-body orbit propagation with DOPRI5 tolerances.
+//! Fixed-step two-body orbit propagation with RK4.
 
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
-use principia::{dopri5_propagate, DynamicsState, IntegratorTolerances, TwoBody};
-use qtty::tolerances::{AbsoluteTolerancePosition, AbsoluteToleranceVelocity, RelativeTolerance};
+use principia::{DynamicsState, Rk4, Stepper, TwoBody};
 use qtty::unit::Kilometer;
 use qtty::{GravitationalParameter, KmPerSecond, Second};
 use std::f64::consts::TAU;
@@ -32,33 +31,44 @@ impl ReferenceCenter for Center {
     }
 }
 
-fn tolerances() -> IntegratorTolerances {
-    IntegratorTolerances {
-        rel: RelativeTolerance::new(1.0e-12),
-        abs_pos: [AbsoluteTolerancePosition::new_km(1.0e-9); 3],
-        abs_vel: [AbsoluteToleranceVelocity::new_km_s(1.0e-12); 3],
-    }
-}
-
 fn main() -> Result<(), principia::PrincipiaError> {
     let mu = GravitationalParameter::new(398_600.441_8);
-    let radius_km = 7_200.0;
+    let radius_km = 7_000.0;
     let circular_speed = (mu.value() / radius_km).sqrt();
     let initial = DynamicsState::try_new(
         Time::<TT>::from_raw_j2000_seconds(Second::new(0.0)).unwrap(),
         affn::cartesian::Position::<Center, Inertial, Kilometer>::new(radius_km, 0.0, 0.0),
         affn::cartesian::Velocity::<Inertial, KmPerSecond>::new(0.0, circular_speed, 0.0),
     )?;
-    let model = TwoBody::try_new(mu)?;
-    let period = Second::new(TAU * (radius_km.powi(3) / mu.value()).sqrt());
-    let final_state = dopri5_propagate(&model, initial, period, tolerances(), &())?;
 
-    println!("Adaptive DOPRI5 propagation over one orbital period.");
+    let model = TwoBody::try_new(mu)?;
+    let rk4 = Rk4;
+    let step = Second::new(10.0);
+    let period = TAU * (radius_km.powi(3) / mu.value()).sqrt();
+    // Rounding leaves a time offset, so the final separation includes orbital motion.
+    let steps = (period / step.value()).round() as usize;
+
+    let mut state = initial;
+    for _ in 0..steps {
+        state = rk4.step(&model, &state, step, &())?;
+    }
+
+    let dx = state.position.x().value() - initial.position.x().value();
+    let dy = state.position.y().value() - initial.position.y().value();
+    let dz = state.position.z().value() - initial.position.z().value();
+    let separation_km = (dx * dx + dy * dy + dz * dz).sqrt();
+
     println!(
-        "Final epoch offset: {:.3} s",
-        (final_state.epoch - initial.epoch).value()
+        "Propagated {:.1} s with fixed-step RK4 (period = {period:.3} s).",
+        steps as f64 * step.value()
     );
-    println!("Final position: {:?}", final_state.position.as_array());
-    println!("Final velocity: {:?}", final_state.velocity.as_array());
+    println!(
+        "Final position [km]: {:?}",
+        state.position.as_array().map(qtty::Quantity::value)
+    );
+    println!(
+        "Distance from start after ~1 orbit: {:.6} km",
+        separation_km
+    );
     Ok(())
 }

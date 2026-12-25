@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! A constant-flow segment and the zero-force fixed-mass limit.
+
 use principia::Epoch as Time;
 use principia::{
     mass::*,
@@ -9,6 +13,7 @@ use principia::{
 };
 use qtty::{length::Kilometers, KmPerSeconds, Second};
 use tempoch::TT;
+
 fn main() {
     let g = qtty::acceleration::MetersPerSecondSquared::new(10.);
     assert!(Exhaust::new(Second::new(0.), g).is_err());
@@ -47,7 +52,10 @@ fn main() {
         .is_err());
     let scale = (Kilometers::new(1.), KmPerSeconds::new(1.), Kg::new(0.5));
     assert_eq!(error_norm(scale, scale).unwrap(), 1.);
+
+    println!("Dry mass reached after 5 s: {} kg", dry.total().value());
 }
+
 #[test]
 fn constant_flow() {
     main()

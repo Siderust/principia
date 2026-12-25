@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Collinear differential gravity and SI force references.
+
 use affn::{cartesian::Direction, frames::ReferenceFrame};
 use principia::Epoch as Time;
 use principia::{
@@ -20,6 +24,7 @@ impl ReferenceFrame for Space {
         "Space"
     }
 }
+
 fn main() {
     let t = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
     let s = DynamicsState::new(
@@ -62,9 +67,16 @@ fn main() {
             exposure,
         )
     };
-    assert_eq!(sun(0.5).unwrap().force(area).unwrap().y().value(), -3.);
+    let radiation_y = sun(0.5).unwrap().force(area).unwrap().y().value();
+    assert_eq!(radiation_y, -3.);
     assert!(sun(1.1).is_err());
+
+    println!(
+        "Radiation force along Y at half exposure = {} N",
+        radiation_y
+    );
 }
+
 #[test]
 fn references() {
     main()

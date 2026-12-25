@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::print_stdout)]
+
 //! Basilisk c6470606 reference routines truthGravityGradient and
 //! truthMagneticTorque in the GravityGradientEffector and MtbEffector unit
 //! tests. Absolute tolerance 1e-17 N m for rounded inputs. Inertial inputs
 //! are the body-axes reference vectors mapped through a quarter turn about
 //! z, which is exact in binary floating point.
+
 mod common;
 #[path = "common/quarter_turn.rs"]
 mod quarter_turn;
@@ -27,6 +31,7 @@ fn check(t: Torque<Body>, reference: [f64; 3]) {
 fn inertial([x, y, z]: [f64; 3]) -> [f64; 3] {
     [-y, x, z]
 }
+
 fn main() {
     let t = epoch(0.);
     let attitude = QuarterTurn(t);
@@ -81,7 +86,13 @@ fn main() {
             1.3618589268920184e-4,
         ],
     );
+
+    println!(
+        "Gravity-gradient torque about body Z for r = [1, 1, 0] km: {:.6} N m",
+        result.z().value()
+    );
 }
+
 #[test]
 fn references() {
     main()

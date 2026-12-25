@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Equal and opposite engines generate a pure couple and consume fuel.
+
 mod common;
 #[path = "common/quarter_turn.rs"]
 mod quarter_turn;
@@ -16,6 +20,7 @@ use qtty::acceleration::MetersPerSecondSquared;
 use qtty::Second;
 use quarter_turn::QuarterTurn;
 use tempoch::TT;
+
 fn main() {
     let t = epoch(0.);
     let a = QuarterTurn(t);
@@ -52,7 +57,14 @@ fn main() {
         0.
     );
     assert!(Arm::<Body>::new(Vector::new(0., f64::INFINITY, 0.)).is_err());
+
+    println!(
+        "Opposing thrusters: torque about Z = {} N m, mass rate = {} kg/s",
+        couple.torque.z().value(),
+        couple.translation.rate.value()
+    );
 }
+
 #[test]
 fn couple() {
     main()

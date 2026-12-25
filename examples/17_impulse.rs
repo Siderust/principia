@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! A burn with exhaust speed 1 km/s.
+
 use principia::Epoch as Time;
 use principia::{
     impulse::apply,
@@ -10,6 +14,7 @@ use principia::{
 };
 use qtty::{acceleration::MetersPerSecondSquared, Second};
 use tempoch::TT;
+
 fn main() {
     let epoch = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
     let s = MassiveState {
@@ -50,7 +55,13 @@ fn main() {
     };
     assert!(apply(&dry, Velocity::new(1e-18, 0., 0.), engine).is_err());
     assert!(apply(&dry, Velocity::new(0., 0., 0.), engine).is_ok());
+
+    println!(
+        "Mass after the 1 km/s impulse = {:.6} kg",
+        post.mass.total().value()
+    );
 }
+
 #[test]
 fn reset() {
     main()

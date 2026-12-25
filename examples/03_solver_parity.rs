@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::print_stdout)]
+
 //! Circular reference at TT J2000, matching Sinum's 60 s Principia fixture.
+
 use principia::Epoch as Time;
 use principia::{
     state::{Position, Velocity},
@@ -14,6 +18,7 @@ impl affn::frames::ReferenceFrame for Space {
         "Space"
     }
 }
+
 fn main() {
     let mu = 398_600.441_8_f64;
     let v = (mu / 7000.).sqrt();
@@ -65,7 +70,10 @@ fn main() {
         assert_eq!(result.samples.len(), 5);
         assert_eq!(result.samples[2].epoch, mid);
     }
+
+    println!("RK4, DOPRI5 and DOP853 match the circular reference at 60 s within their respective tolerances.");
 }
+
 #[test]
 fn circular_reference() {
     main()

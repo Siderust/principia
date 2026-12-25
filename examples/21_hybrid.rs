@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::print_stdout)]
+
 //! A constant burn followed by separate scheduled and moving-plane examples.
+
 use affn::cartesian::{Direction, Displacement};
 use principia::Epoch as Time;
 use principia::{
@@ -19,6 +23,7 @@ impl affn::frames::ReferenceFrame for Space {
         "Space"
     }
 }
+
 fn main() {
     let t = Time::<TT>::from_raw_j2000_seconds(Second::zero()).unwrap();
     let s = MassiveState {
@@ -113,10 +118,18 @@ fn main() {
     // An initial displacement shifts the crossing by -dx/(1-0.5) s.
     let x = |dx: f64| dx + 1. + 0.5 * (1. + dx / 0.5);
     let fd = (x(1e-5) - x(-1e-5)) / 2e-5;
-    assert!((event(0.5).unwrap().orbital().as_array()[0][0] - fd).abs() < 1e-10);
+    let crossing = event(0.5).unwrap().orbital().as_array()[0][0];
+    assert!((crossing - fd).abs() < 1e-10);
     assert_eq!(scheduled.orbital().as_array()[0][0], 1.);
     assert!(event(1.).is_err());
+
+    println!(
+        "Position sensitivity dx/dx₀: scheduled reset = {}, moving plane = {}",
+        scheduled.orbital().as_array()[0][0],
+        crossing
+    );
 }
+
 #[test]
 fn transport() {
     main()

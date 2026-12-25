@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Constant spin and derivative consistency.
+
 mod common;
 use affn::cartesian::Direction;
 use affn::{transform::BasisChange, Rotation3};
@@ -17,6 +21,7 @@ impl Provider<Body, Space, TT> for Spin {
         State::new(t, BasisChange::new(r), Some(rate), None)
     }
 }
+
 fn main() {
     let s = evaluate(&Spin, epoch(0.)).unwrap();
     let h = 1e-5;
@@ -46,7 +51,10 @@ fn main() {
         None
     )
     .is_err());
+
+    println!("Body Z spin rate = {} rad/s", s.rate().unwrap().z().value());
 }
+
 #[test]
 fn derivative() {
     main()

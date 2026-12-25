@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Two square meters on a one-meter arm, with a quarter-turn attitude.
+
 mod common;
 #[path = "common/quarter_turn.rs"]
 mod quarter_turn;
@@ -12,6 +16,7 @@ use qtty::{
     SrpCoefficient,
 };
 use quarter_turn::QuarterTurn;
+
 fn main() {
     let t = epoch(0.);
     let panel = |y| {
@@ -79,7 +84,14 @@ fn main() {
         0.
     );
     assert!(evaluate(epoch(1.), &a, sun, &[panel(1.)]).is_err());
+
+    println!(
+        "Illuminated panel: force along X = {} N, torque about Z = {} N m",
+        result.force.x().value(),
+        result.torque.z().value()
+    );
 }
+
 #[test]
 fn pressure() {
     main()
