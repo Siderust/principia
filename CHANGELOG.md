@@ -5,6 +5,68 @@ All notable changes to `principia` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-25
+### BREAKING CHANGE
+- use Affn 0.13, Qtty 0.10 and Tempoch Core 0.12. Construct local frames fallibly and access validated matrices through dcm(). Handle displacement conversion errors.
+
+### Feat
+- **portable**: isolate allocation-free dynamics from archive dependencies (#43)
+- **hybrid**: transport burn and impulse sensitivities with correlated execution errors (#42)
+- **coupled**: integrate translation and rotation at common RK4 stages (#41)
+- **disturbance**: evaluate gravity-gradient and magnetic body torques (#40)
+- **rigid**: propagate Euler dynamics with checked body inertia (#39)
+- **integrators**: delegate mechanical and variational Runge-Kutta steps to Sinum (#38)
+- **portable**: isolate allocation-free dynamics from archive dependencies
+- **hybrid**: transport burn and impulse sensitivities with correlated execution errors
+- **disturbance**: evaluate gravity-gradient and magnetic body torques
+- **thrusters**: resolve mounted engine forces moments and mass flows (#37)
+- **thrusters**: resolve mounted engine forces moments and mass flows
+- **loads**: resolve aerodynamic and radiation loads on oriented surfaces (#36)
+- **loads**: resolve aerodynamic and radiation loads on oriented surfaces
+- **coupled**: integrate translation and rotation at common RK4 stages
+- **rigid**: propagate Euler dynamics with checked body inertia
+- **integrators**: delegate mechanical and variational Runge-Kutta steps to Sinum
+- **slew**: enforce analytic rate and acceleration limits on rest-to-rest turns (#35)
+- **slew**: enforce analytic rate and acceleration limits on rest-to-rest turns
+- **pointing**: prescribe inertial and constrained two-vector orientations (#34)
+- **pointing**: prescribe inertial and constrained two-vector orientations
+- **surface**: compose projected facets and moments about the center of mass (#33)
+- **surface**: compose projected facets and moments about the center of mass
+- **environment**: share differential gravity and incident pressure laws (#32)
+- **environment**: share differential gravity and incident pressure laws
+- **thrust**: evaluate finite burn segments and individual propellant flows (#31)
+- **thrust**: evaluate finite burn segments and individual propellant flows
+- **impulse**: apply atomic forward velocity and rocket resets (#30)
+- **impulse**: apply atomic forward velocity and rocket resets
+- **attitude**: bind body angular derivatives to checked orientation samples (#29)
+- **attitude**: bind body angular derivatives to checked orientation samples
+- **mass**: compose typed mechanical mass and force derivatives (#28)
+- **mass**: compose typed mechanical mass and force derivatives
+- **frames**: share typed orbital bases and epoch-tagged orientations (#27)
+- **frames**: share typed orbital bases and epoch-tagged orientations
+
+### Fix
+- **release**: synchronize the portable lockfile during version bumps (#46)
+- **release**: synchronize the portable lockfile during version bumps
+- **disturbance**: resolve body axes from attitude at the state epoch
+- **hybrid**: expose typed orbital and mass blocks instead of raw matrices
+- **impulse**: reject even sub-precision burns at dry mass
+- **gravity**: gate portable math imports with harmonic kernels
+- **deps**: update serde_json to the audited patch release
+
+### Refactor
+- **examples**: preserve typed quantities in calculations and output
+- **thrusters**: accumulate each engine force once in the body wrench
+- **loads**: rotate incident direction once per source
+- **slew**: keep body axes, angles and derivative limits typed
+- **pointing**: compose basis changes through a typed triad
+- **surface**: use typed moments and move attitude lookup to frames
+- **environment**: retain typed displacements and pressures through force evaluation
+- **thrust**: share directed forces and retain typed flow and time ratios
+- **impulse**: evaluate the rocket equation with a typed velocity ratio
+- **attitude**: validate typed derivatives and share example frames
+- **mass**: preserve units through flow, acceleration and exhaust calculations
+
 ## [0.7.1] - 2026-10-31
 
 ### Fixed
