@@ -18,13 +18,16 @@ fn main() {
     let g = qtty::acceleration::MetersPerSecondSquared::new(10.);
     assert!(Exhaust::new(Second::new(0.), g).is_err());
     assert_eq!(
-        Exhaust::new(Second::new(100.), g).unwrap().speed().value(),
-        1000.
+        Exhaust::new(Second::new(100.), g)
+            .unwrap()
+            .speed()
+            .to::<qtty::KmPerSecond>(),
+        qtty::KmPerSeconds::one()
     );
     let m = Mass::new(Kg::new(10.), Some(Kg::new(5.))).unwrap();
     let rate = MassRate::new(-1.);
     let dry = m.advance(rate, Second::new(5.)).unwrap();
-    assert_eq!(dry.total().value(), 5.);
+    assert_eq!(dry.total(), Kg::new(5.));
     assert!(m.advance(rate, Second::new(6.)).is_err());
     assert!(Mass::new(Kg::new(f64::NAN), None).is_err());
     let motion = DynamicsState::new(
@@ -42,9 +45,8 @@ fn main() {
     assert_eq!(
         m.acceleration(Force::<RTN>::new(10., 0., 0.), base)
             .unwrap()
-            .x()
-            .value(),
-        1.001
+            .x(),
+        qtty::KmPerSecondsSquared::new(1.001)
     );
     state.mass = dry;
     assert!(state
@@ -53,7 +55,7 @@ fn main() {
     let scale = (Kilometers::new(1.), KmPerSeconds::new(1.), Kg::new(0.5));
     assert_eq!(error_norm(scale, scale).unwrap(), 1.);
 
-    println!("Dry mass reached after 5 s: {} kg", dry.total().value());
+    println!("Dry mass reached after 5 s: {}", dry.total());
 }
 
 #[test]

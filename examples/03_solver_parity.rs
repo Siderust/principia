@@ -9,7 +9,7 @@ use principia::{
     state::{Position, Velocity},
     *,
 };
-use qtty::{GravitationalParameter, Second};
+use qtty::{dynamics::GM_EARTH, length::Kilometers, KmPerSecond, KmPerSeconds, Prod, Second};
 use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 struct Space;
@@ -20,44 +20,58 @@ impl affn::frames::ReferenceFrame for Space {
 }
 
 fn main() {
-    let mu = 398_600.441_8_f64;
-    let v = (mu / 7000.).sqrt();
-    let model = TwoBody::new(GravitationalParameter::new(mu));
+    let radius = Kilometers::new(7000.);
+    let speed = (GM_EARTH / radius)
+        .to::<Prod<KmPerSecond, KmPerSecond>>()
+        .sqrt();
+    let model = TwoBody::new(GM_EARTH);
     let t = Time::<TT>::from_raw_j2000_seconds(Second::zero()).unwrap();
     let s = DynamicsState::new(
         t,
-        Position::<(), Space>::new(7000., 0., 0.),
-        Velocity::new(0., v, 0.),
+        Position::<(), Space>::from_array_origin([radius, Kilometers::zero(), Kilometers::zero()]),
+        Velocity::from_array([KmPerSeconds::zero(), speed, KmPerSeconds::zero()]),
     );
     let h = Second::new(60.);
     let tol = IntegratorTolerances::uniform(1e-4, 1e-6, 1e-9);
-    let check = |y: DynamicsState<TT, (), Space>, p: f64, u: f64| {
-        let (sin, cos) = (v * 60. / 7000.).sin_cos();
+    let check = |y: DynamicsState<TT, (), Space>, p: Kilometers, u: KmPerSeconds| {
+        let (sin, cos) = (qtty::angular::Radians::one() * speed * h / radius)
+            .to::<qtty::unit::Radian>()
+            .sin_cos();
         assert_eq!(y.epoch, principia::epoch::shift(t, h).unwrap());
-        for (x, r) in y
-            .position
-            .as_array()
-            .iter()
-            .zip([7000. * cos, 7000. * sin, 0.])
+        for (x, r) in
+            y.position
+                .as_array()
+                .iter()
+                .zip([radius * cos, radius * sin, Kilometers::zero()])
         {
-            assert!((x.value() - r).abs() < p)
+            assert!((*x - r).abs() < p)
         }
-        for (x, r) in y.velocity.as_array().iter().zip([-v * sin, v * cos, 0.]) {
-            assert!((x.value() - r).abs() < u)
+        for (x, r) in
+            y.velocity
+                .as_array()
+                .iter()
+                .zip([-speed * sin, speed * cos, KmPerSeconds::zero()])
+        {
+            assert!((*x - r).abs() < u)
         }
     };
-    check(rk4_step(&model, &s, h, &()).unwrap(), 8e-5, 8e-8);
+    check(
+        rk4_step(&model, &s, h, &()).unwrap(),
+        Kilometers::new(8e-5),
+        KmPerSeconds::new(8e-8),
+    );
     check(
         Dopri5::new(tol).step(&model, &s, h, &()).unwrap().0,
-        8e-7,
-        8e-10,
+        Kilometers::new(8e-7),
+        KmPerSeconds::new(8e-10),
     );
     let (end, _, _, dense, _) = dop853_step(&model, &s, h, tol, Second::new(1e-6), h, &()).unwrap();
-    check(end, 2e-10, 2e-13);
+    check(end, Kilometers::new(2e-10), KmPerSeconds::new(2e-13));
     let mid = principia::epoch::shift(t, h * 0.5).unwrap();
     assert!(
-        (dense.interpolate(mid).unwrap().position.x().value() - 6_996.339_383_876_048_5).abs()
-            < 1e-6
+        (dense.interpolate(mid).unwrap().position.x() - Kilometers::new(6_996.339_383_876_048_5))
+            .abs()
+            < Kilometers::new(1e-6)
     );
     #[cfg(feature = "alloc")]
     {

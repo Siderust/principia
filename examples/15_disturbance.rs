@@ -24,13 +24,15 @@ use quarter_turn::QuarterTurn;
 use tempoch::TT;
 fn check(t: Torque<Body>, reference: [f64; 3]) {
     for (x, y) in t.as_array().iter().zip(reference) {
-        assert!((x.value() - y).abs() < 1e-17)
+        assert!((*x - NewtonMeters::new(y)).abs() < NewtonMeters::new(1e-17))
     }
 }
 /// Inertial components of a body-axes vector under [QuarterTurn].
 fn inertial([x, y, z]: [f64; 3]) -> [f64; 3] {
     [-y, x, z]
 }
+
+type NewtonMeters = qtty::Quantity<qtty::Prod<qtty::unit::Newton, qtty::unit::Meter>>;
 
 fn main() {
     let t = epoch(0.);
@@ -44,7 +46,9 @@ fn main() {
     let mu = GravitationalParameter::new(1.);
     let gg = |i: &Inertia<Body>, r, mu| gravity_gradient(i, &at(r), &attitude, mu);
     let result = gg(&i, [1., 1., 0.], mu).unwrap();
-    assert!((result.z().value() - 3. / (4. * 2f64.sqrt())).abs() < 1e-14);
+    assert!(
+        (result.z() - NewtonMeters::new(3. / (4. * 2f64.sqrt()))).abs() < NewtonMeters::new(1e-14)
+    );
     check(gg(&i, [1., 0., 0.], mu).unwrap(), [0.; 3]);
     check(gg(&inertia([2.; 3]), [1., 1., 0.], mu).unwrap(), [0.; 3]);
     assert!(gg(&i, [0., 0., 0.], mu).is_err());
@@ -88,8 +92,8 @@ fn main() {
     );
 
     println!(
-        "Gravity-gradient torque about body Z for r = [1, 1, 0] km: {:.6} N m",
-        result.z().value()
+        "Gravity-gradient torque about body Z for r = [1, 1, 0] km: {:.6}",
+        result.z()
     );
 }
 

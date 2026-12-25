@@ -14,7 +14,7 @@ use principia::{
     state::{Acceleration, Position, Velocity},
     DynamicsState,
 };
-use qtty::{acceleration::MetersPerSecondSquared, KmPerSeconds, Second};
+use qtty::{acceleration::MetersPerSecondSquared, length::Kilometers, KmPerSeconds, Second};
 use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 struct Space;
@@ -45,11 +45,23 @@ fn main() {
     };
     let error = arc.apply(&mass_column).unwrap();
     // Independent rocket equation: c=1 km/s, consumed mass=1 kg.
-    let dv = |m: f64| (m / (m - 1.)).ln();
-    let dx = |m: f64| 10. * (1. - (m - 1.) * dv(m));
-    let diff = |f: fn(f64) -> f64| (f(10.0001) - f(9.9999)) / 0.0002;
-    assert!((diff(dv) - error.velocity.x().value()).abs() < 1e-10);
-    assert!(((dx(10.0001) - dx(9.9999)) / 0.0002 - error.position.x().value()).abs() < 1e-9);
+    let consumed = Kg::one();
+    let exhaust = KmPerSeconds::one();
+    let duration = Second::new(10.);
+    let log_ratio = |m: Kg| (m / (m - consumed)).ln();
+    let dv = |m| (exhaust * log_ratio(m)).to::<qtty::KmPerSecond>();
+    let dx = |m: Kg| {
+        let factor = (m - consumed) / consumed * log_ratio(m);
+        (duration * exhaust * (qtty::Quantity::one() - factor)).to::<qtty::unit::Kilometer>()
+    };
+    let delta = Kg::new(0.0001);
+    let plus = s.mass.total() + delta;
+    let minus = s.mass.total() - delta;
+    let scale = mass_column.mass / (delta * 2.);
+    let velocity_change = ((dv(plus) - dv(minus)) * scale).to::<qtty::KmPerSecond>();
+    let position_change = ((dx(plus) - dx(minus)) * scale).to::<qtty::unit::Kilometer>();
+    assert!((velocity_change - error.velocity.x()).abs() < KmPerSeconds::new(1e-10));
+    assert!((position_change - error.position.x()).abs() < Kilometers::new(1e-9));
     assert_eq!(
         arc.end(),
         principia::epoch::shift(t, Second::new(10.)).unwrap()
@@ -57,12 +69,12 @@ fn main() {
     assert_eq!(arc.orbital().as_array()[0][3], 10.);
     let partials = arc.mass_partials();
     assert_eq!(partials.position.x(), error.position.x() / Kg::one());
-    assert_eq!(partials.mass.value(), 1.);
-    assert_eq!(arc.mass_gradient().velocity.x().value(), 0.);
+    assert_eq!(partials.mass, qtty::Quantity::new(1.));
+    assert_eq!(arc.mass_gradient().velocity.x(), qtty::Quantity::zero());
     assert!(arc.inject(mass_column.velocity).is_err());
     assert!(Transition::burn(&s, thrust, Second::new(90.)).is_err());
     let zero = Transition::burn(&s, Output::off(), Second::one()).unwrap();
-    assert_eq!(zero.mass_partials().velocity.x().value(), 0.);
+    assert_eq!(zero.mass_partials().velocity.x(), qtty::Quantity::zero());
     let command = Velocity::new(0.5, 0., 0.);
     let scheduled = Transition::reset(&s, command, Some(engine), None).unwrap();
     let propellant = |x| {
@@ -70,12 +82,11 @@ fn main() {
             .unwrap()
             .mass
             .total()
-            .value()
     };
     let injected = scheduled.inject(Velocity::new(1., 0., 0.)).unwrap();
     assert!(
-        (injected.mass.value() - (propellant(0.50001) - propellant(0.49999)) / 0.00002).abs()
-            < 2e-9
+        (injected.mass - (propellant(0.50001) - propellant(0.49999)) / 0.00002).abs()
+            < Kg::new(2e-9)
     );
     assert!(Transition::reset(&s, mass_column.velocity, Some(engine), None).is_err());
     let p = scheduled
@@ -89,7 +100,7 @@ fn main() {
     let p = p.to_row_major();
     assert!((p[3][4] + 0.02).abs() < 1e-15);
     assert_eq!(p[4][3], p[3][4]);
-    assert!(mass.variance.value() > 0. && mass.velocity.x().value() < 0.);
+    assert!(mass.variance > qtty::Quantity::zero() && mass.velocity.x() < qtty::Quantity::zero());
     let coast = |state: &MassiveState<TT, (), Space>| {
         state
             .derivative(

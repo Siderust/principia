@@ -16,7 +16,9 @@ by default. The other targets also run on the host with
 
 ## Orbit propagation and sensitivity
 
-The first two examples start at different radii. Use 03 to compare integrators
+The [shared orbit setup](common/circular.rs) uses `qtty::dynamics::GM_EARTH`
+and a radius in kilometres to compute circular speed and period. The first
+two examples start at different radii. Use 03 to compare integrators
 on the same initial state and time interval.
 
 | Example | What to look for |

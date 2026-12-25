@@ -14,7 +14,10 @@ use principia::{attitude::evaluate, pointing::*};
 fn main() {
     let t = epoch(0.);
     let fixed = Fixed::<Body, Space>(BasisChange::new(Rotation3::IDENTITY));
-    assert_eq!(evaluate(&fixed, t).unwrap().rate().unwrap().x().value(), 0.);
+    assert_eq!(
+        evaluate(&fixed, t).unwrap().rate().unwrap().x(),
+        principia::slew::Speed::zero()
+    );
     let x = Direction::<Body>::new(1., 0., 0.).unwrap();
     let z = Direction::<Body>::new(0., 0., 1.).unwrap();
     let y = Direction::<Space>::new(0., 1., 0.).unwrap();

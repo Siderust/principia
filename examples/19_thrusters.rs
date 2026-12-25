@@ -12,7 +12,7 @@ use affn::cartesian::{Direction, Vector};
 use common::{epoch, Body};
 use principia::{
     finite_thrust::{Segment, Thrust},
-    mass::Exhaust,
+    mass::{Exhaust, MassRate},
     surface::Arm,
     thrusters::*,
 };
@@ -20,6 +20,8 @@ use qtty::acceleration::MetersPerSecondSquared;
 use qtty::Second;
 use quarter_turn::QuarterTurn;
 use tempoch::TT;
+
+type NewtonMeters = qtty::Quantity<qtty::Prod<qtty::unit::Newton, qtty::unit::Meter>>;
 
 fn main() {
     let t = epoch(0.);
@@ -31,37 +33,42 @@ fn main() {
         segment: Segment::new(t, epoch(1.), Thrust::new(10.), Thrust::new(10.)).unwrap(),
     };
     let centered = evaluate(t, &a, &[mount(1., 0.)]).unwrap();
-    assert_eq!(centered.translation.force.y().value(), 10.);
-    assert_eq!(centered.torque.z().value(), 0.);
+    assert_eq!(
+        centered.translation.force.y(),
+        qtty::force::Newtons::new(10.)
+    );
+    assert_eq!(centered.torque.z(), NewtonMeters::zero());
     let offset = evaluate(t, &a, &[mount(1., 1.)]).unwrap();
-    assert_eq!(offset.torque.z().value(), -10.);
-    assert_eq!(offset.translation.force.y().value(), 10.);
+    assert_eq!(offset.torque.z(), NewtonMeters::new(-10.));
+    assert_eq!(offset.translation.force.y(), qtty::force::Newtons::new(10.));
     let pair = [mount(1., 1.), mount(-1., -1.)];
     let couple = evaluate(t, &a, &pair).unwrap();
-    assert_eq!(couple.translation.force.y().value(), 0.);
-    assert_eq!(couple.torque.z().value(), -20.);
-    assert_eq!(couple.translation.rate.value(), -0.02);
+    assert_eq!(couple.translation.force.y(), qtty::force::Newtons::zero());
+    assert_eq!(couple.torque.z(), NewtonMeters::new(-20.));
+    assert_eq!(couple.translation.rate, MassRate::new(-0.02));
     let mut mixed = pair;
     mixed[1].exhaust = Exhaust::new(Second::new(200.), MetersPerSecondSquared::new(10.)).unwrap();
     let mixed_result = evaluate(t, &a, &mixed).unwrap();
-    assert_eq!(mixed_result.translation.force.magnitude().value(), 0.);
-    assert!((mixed_result.translation.rate.value() + 0.015).abs() < 1e-16);
+    assert_eq!(
+        mixed_result.translation.force.magnitude(),
+        qtty::force::Newtons::zero()
+    );
+    assert!((mixed_result.translation.rate + MassRate::new(0.015)).abs() < MassRate::new(1e-16));
 
     assert!(evaluate(epoch(1.), &a, &mixed).is_err());
     assert_eq!(
         evaluate(epoch(1.), &QuarterTurn(epoch(1.)), &mixed)
             .unwrap()
             .translation
-            .rate
-            .value(),
-        0.
+            .rate,
+        MassRate::zero()
     );
     assert!(Arm::<Body>::new(Vector::new(0., f64::INFINITY, 0.)).is_err());
 
     println!(
-        "Opposing thrusters: torque about Z = {} N m, mass rate = {} kg/s",
-        couple.torque.z().value(),
-        couple.translation.rate.value()
+        "Opposing thrusters: torque about Z = {}, mass rate = {}",
+        couple.torque.z(),
+        couple.translation.rate
     );
 }
 

@@ -33,7 +33,10 @@ fn main() {
             .apply_direction(Direction::new(1., 0., 0.).unwrap())
             .y()
     };
-    assert!(((y(h) - y(-h)) / (2. * h) - s.rate().unwrap().z().value()).abs() < 1e-9);
+    assert!(
+        (principia::slew::Speed::new((y(h) - y(-h)) / (2. * h)) - s.rate().unwrap().z()).abs()
+            < principia::slew::Speed::new(1e-9)
+    );
     assert!(s.acceleration().is_none());
     assert!(evaluate(&s, epoch(0.)).is_ok());
     assert!(evaluate(&s, epoch(1.)).is_err());
@@ -52,7 +55,7 @@ fn main() {
     )
     .is_err());
 
-    println!("Body Z spin rate = {} rad/s", s.rate().unwrap().z().value());
+    println!("Body Z spin rate = {}", s.rate().unwrap().z());
 }
 
 #[test]

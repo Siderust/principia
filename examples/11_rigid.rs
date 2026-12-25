@@ -7,12 +7,13 @@
 mod common;
 use affn::{transform::BasisChange, Rotation3};
 use common::{epoch, Body, Space};
+use principia::slew::{Limit, Speed};
 use principia::{
     attitude::{Rate, State},
     rigid::*,
     surface::Torque,
 };
-use qtty::Second;
+use qtty::{angular::Radians, Quantity, Second};
 type Sample = State<Body, Space, tempoch::TT>;
 
 fn main() {
@@ -33,19 +34,16 @@ fn main() {
     let free = |_: &Sample| Ok(Torque::new(0., 0., 0.));
     let mut s = initial(Rate::new(0.2, 0.3, 0.4));
     let invariants = |s: &Sample| {
-        let [x, y, z] = s.rate().unwrap().as_array().map(qtty::Quantity::value);
-        let momentum = [2. * x, 3. * y, 4. * z];
-        let inertial = s
-            .basis()
-            .rotation()
-            .as_matrix()
-            .map(|row| row[0] * momentum[0] + row[1] * momentum[1] + row[2] * momentum[2]);
-        [
-            (2. * x * x + 3. * y * y + 4. * z * z) / 2.,
-            inertial[0],
-            inertial[1],
-            inertial[2],
-        ]
+        // Express angular velocity in inverse seconds for Iω and ½ω·Iω.
+        let [x, y, z] = s.rate().unwrap().as_array().map(|w| w / Radians::one());
+        let inertia = body.entries();
+        let momentum = affn::cartesian::Vector::<Body, _>::from_array([
+            inertia[0][0] * x,
+            inertia[1][1] * y,
+            inertia[2][2] * z,
+        ]);
+        let energy = (momentum.x() * x + momentum.y() * y + momentum.z() * z) / 2.;
+        (energy, s.basis().apply_vector(momentum).unwrap())
     };
     let reference = invariants(&s);
     for _ in 0..2000 {
@@ -55,8 +53,10 @@ fn main() {
         assert!((axis.iter().map(|x| x * x).sum::<f64>() - 1.).abs() < 3e-14);
     }
     // Absolute errors in J and kg m²/s for this step and 20 s duration.
-    for (a, b) in reference.into_iter().zip(invariants(&s)) {
-        assert!((a - b).abs() < 2e-10)
+    let (energy, momentum) = invariants(&s);
+    assert!((energy - reference.0).abs() < Quantity::new(2e-10));
+    for (a, b) in reference.1.as_array().iter().zip(momentum.as_array()) {
+        assert!((*a - *b).abs() < Quantity::new(2e-10))
     }
     let mut spin = initial(Rate::new(0., 0., 1.));
     assert!(step(&spin, &body, Second::new(3.), free).is_err());
@@ -71,7 +71,7 @@ fn main() {
         })
         .unwrap();
     }
-    assert!((forced.rate().unwrap().z().value() - 1.).abs() < 1e-12);
+    assert!((forced.rate().unwrap().z() - Speed::one()).abs() < Speed::new(1e-12));
     assert!((forced.basis().rotation().as_matrix()[1][0] - 0.5f64.sin()).abs() < 1e-10);
     let mut full = body.entries();
     full[0][1] = Moment::new(0.5);
@@ -81,11 +81,11 @@ fn main() {
     let a = rotated
         .acceleration(Rate::new(0., 0., 0.), Torque::new(2., 0.5, 0.))
         .unwrap();
-    assert!((a.x().value() - 1.).abs() < 1e-14);
+    assert!((a.x() - Limit::one()).abs() < Limit::new(1e-14));
 
     println!(
-        "Forced rotation ends at {:.6} rad/s about Z",
-        forced.rate().unwrap().z().value()
+        "Forced rotation ends at {:.6} about Z",
+        forced.rate().unwrap().z()
     );
 }
 

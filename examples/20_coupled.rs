@@ -23,6 +23,8 @@ use qtty::{angular::Radians, length::Kilometers, KmPerSeconds, Second};
 type Motion = DynamicsState<tempoch::TT, (), Space>;
 type Attitude = State<Body, Space, tempoch::TT>;
 
+type NewtonMeters = qtty::Quantity<qtty::Prod<qtty::unit::Newton, qtty::unit::Meter>>;
+
 fn main() {
     let basis = BasisChange::new(Rotation3::IDENTITY);
     let vehicle = Vehicle {
@@ -48,26 +50,27 @@ fn main() {
     let free = vehicle.step(&start, h, coast).unwrap();
     assert_eq!(prescribed.velocity.y(), free.motion().velocity.y());
     assert_eq!(free.motion().velocity.magnitude(), m.velocity.magnitude());
-    assert!((free.motion().position.y().value() - 0.1).abs() < 1e-14);
+    assert!((free.motion().position.y() - Kilometers::new(0.1)).abs() < Kilometers::new(1e-14));
     let mut stages = 0;
     let driven = vehicle
         .step(&start, h, |motion, a| {
             assert_eq!(motion.epoch, a.epoch());
             stages += 1;
             // 1 N m plus 1 N m per km/s of inertial x speed.
-            let z = 1. + (motion.velocity.x() / KmPerSeconds::one()).value();
+            let z = NewtonMeters::one()
+                + (NewtonMeters::one() * motion.velocity.x() / KmPerSeconds::one()).to();
             Ok(Loads {
                 acceleration: Acceleration::new(0., 0., 0.),
                 body: Wrench {
                     force: Force::new(1000., 0., 0.),
-                    torque: Torque::new(0., 0., z),
+                    torque: Torque::from_array([NewtonMeters::zero(), NewtonMeters::zero(), z]),
                 },
             })
         })
         .unwrap();
     assert_eq!(stages, 4);
     assert!(driven.motion().velocity.y() > m.velocity.y());
-    assert!((driven.attitude().rate().unwrap().z().value() - 0.105).abs() < 1e-7);
+    assert!((driven.attitude().rate().unwrap().z() - Speed::new(0.105)).abs() < Speed::new(1e-7));
     let scales = Scales {
         position: Kilometers::one(),
         velocity: KmPerSeconds::one(),
@@ -82,8 +85,8 @@ fn main() {
     assert!(Sample::new(m, attitude(1., 0.)).is_err());
 
     println!(
-        "With feedback, the body Z rate after 0.1 s is {:.6} rad/s",
-        driven.attitude().rate().unwrap().z().value()
+        "With feedback, the body Z rate after 0.1 s is {:.6}",
+        driven.attitude().rate().unwrap().z()
     );
 }
 
