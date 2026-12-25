@@ -113,6 +113,7 @@ Runnable examples live under [`examples/`](examples):
 - `local_frames`
 - [`impulse`](examples/impulse.rs)
 - `gravity_field`
+- [`rigid`](examples/rigid.rs) checks Euler dynamics and torque-free invariants.
 - [`attitude`](examples/attitude.rs)
 - [`slew`](examples/slew.rs)
 - `stm_propagation`
