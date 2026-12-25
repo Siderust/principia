@@ -8,6 +8,7 @@
 //! No field, ephemeris or hardware model is assumed.
 //! See Schaub & Junkins, *Analytical Mechanics of Space Systems* and the
 //! [Basilisk reference tests](https://github.com/AVSLab/basilisk/tree/c6470606cb74641eeec80c9bd4dae344cdaa9fd6/src/simulation/dynamics).
+use crate::Epoch as Time;
 use crate::{
     frames::{orientation, AttitudeProvider, InertialFrame},
     rigid::{Inertia, Moment},
@@ -24,7 +25,7 @@ use qtty::{
     unit::{Ampere, Kilometer, Meter, Tesla},
     GravitationalParameter, Prod,
 };
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 /// Body magnetic moment in A m².
 pub type Dipole<B> = Vector<B, Prod<Ampere, Prod<Meter, Meter>>>;

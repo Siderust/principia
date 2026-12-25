@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! Collinear differential gravity and SI force references.
 use affn::{cartesian::Direction, frames::ReferenceFrame};
+use principia::Epoch as Time;
 use principia::{
     environment::*,
     state::{Position, Velocity},
@@ -11,7 +12,7 @@ use qtty::{
     area::SquareMeters, density::KilogramsPerCubicMeter, pressure::Pascals, DragCoefficient,
     GravitationalParameter, Second, SrpCoefficient,
 };
-use tempoch::{Time, TT};
+use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 struct Space;
 impl ReferenceFrame for Space {
@@ -35,7 +36,9 @@ fn main() {
     };
     assert_eq!(model.acceleration(&s, &ephemeris).unwrap().x().value(), 3.);
     assert!(model
-        .acceleration(&s, &|_| ephemeris(t + Second::new(1.)))
+        .acceleration(&s, &|_| ephemeris(
+            principia::epoch::shift(t, Second::new(1.)).unwrap()
+        ))
         .is_err());
     assert!(model
         .acceleration(&s, &|epoch| Ok(Source {

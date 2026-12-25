@@ -5,6 +5,7 @@
 //! scalar C_D or C_R multiplies projected area. No lift, specular reflection,
 //! thermal recoil, mutual shadowing or secondary rays. Supply eclipse fraction
 //! to [Incident::radiation] and per-facet blocking separately.
+use crate::Epoch as Time;
 use crate::{
     environment::Incident,
     frames::{orientation, AttitudeProvider, InertialFrame},
@@ -12,7 +13,7 @@ use crate::{
     PrincipiaError as Error,
 };
 use affn::frames::ReferenceFrame;
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 /// Evaluate the caller's incident pressure at the same epoch as attitude.
 /// Each facet receives the same material coefficient in this call. Group

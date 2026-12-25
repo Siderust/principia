@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! A burn with exhaust speed 1 km/s.
+use principia::Epoch as Time;
 use principia::{
     impulse::apply,
     mass::*,
@@ -8,7 +9,7 @@ use principia::{
     DynamicsState, RTN,
 };
 use qtty::{acceleration::MetersPerSecondSquared, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 fn main() {
     let epoch = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
     let s = MassiveState {

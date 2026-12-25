@@ -27,7 +27,7 @@
 //! * Position is an [`affn::cartesian::Position<C, F, Kilometer>`] — typed
 //!   length with frame and center tags enforced at compile time.
 //! * Velocity is an [`affn::cartesian::Velocity<F, KmPerSecond>`].
-//! * Epoch is a [`tempoch::Time<S>`] where `S: ContinuousScale`. Civil /
+//! * Epoch is a [`crate::Epoch<S>`] where `S: ContinuousScale`. Civil /
 //!   discontinuous scales (e.g. UTC) cannot be used directly in
 //!   propagation; downstream adapters must convert to a continuous scale
 //!   before invoking the kernel.
@@ -38,14 +38,15 @@
 //! * Vallado, *Fundamentals of Astrodynamics and Applications*, §1.
 //! * Montenbruck & Gill, *Satellite Orbits*, §3.1.
 
+use crate::Epoch as Time;
 use affn::cartesian;
 use affn::centers::ReferenceCenter;
 use affn::frames::ReferenceFrame;
 use qtty::unit::Kilometer;
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 use qtty::{KmPerSecond, KmPerSecondSquared, Second};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 use crate::error::PrincipiaError;
 
@@ -336,6 +337,21 @@ where
         }
     }
 
+    /// Advance the components and epoch with finite-result checks.
+    pub fn try_advance_with_epoch(
+        &self,
+        deriv: &StateDerivative<F>,
+        dt: Second,
+    ) -> Result<Self, PrincipiaError> {
+        let next = self.advance(deriv, dt);
+        Self::try_new(
+            crate::epoch::shift(self.epoch, dt)?,
+            next.position,
+            next.velocity,
+        )
+    }
+
+    #[cfg(feature = "alloc")]
     /// Like [`advance`](Self::advance) but also advances the epoch by `dt`.
     #[inline]
     pub fn advance_with_epoch(&self, deriv: &StateDerivative<F>, dt: Second) -> Self {
@@ -457,11 +473,12 @@ impl<F: ReferenceFrame> StateDerivative<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use qtty::unit::Kilometer;
     use qtty::{KmPerSecond, KmPerSecondSquared, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;
@@ -561,7 +578,7 @@ mod tests {
         let s = make_state();
         let d = make_deriv();
         let dt = Second::new(10.0);
-        let s2 = s.advance_with_epoch(&d, dt);
+        let s2 = s.try_advance_with_epoch(&d, dt).unwrap();
         assert!((s2.epoch - s.epoch - dt).value().abs() < 1e-12);
     }
 
@@ -609,7 +626,7 @@ mod tests {
         // advance() leaves epoch unchanged
         assert_eq!(s2.epoch, s.epoch);
         // but advance_with_epoch() does update it
-        let s3 = s.advance_with_epoch(&d, dt);
+        let s3 = s.try_advance_with_epoch(&d, dt).unwrap();
         assert!((s3.epoch - s.epoch - dt).value().abs() < 1e-12);
     }
 

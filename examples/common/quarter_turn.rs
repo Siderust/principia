@@ -3,7 +3,8 @@
 use crate::common::{Body, Space};
 use affn::{transform::BasisChange, Rotation3};
 use principia::frames::{AttitudeProvider, OrientationSample};
-use tempoch::{Time, TT};
+use principia::Epoch as Time;
+use tempoch::TT;
 pub(crate) struct QuarterTurn(pub(crate) Time<TT>);
 impl AttitudeProvider<Body, Space, TT> for QuarterTurn {
     type Error = ();

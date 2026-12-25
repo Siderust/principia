@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! Constant pulse, opposing engines and a linear ramp.
 use affn::cartesian::Direction;
+use principia::Epoch as Time;
 use principia::{finite_thrust::*, mass::*, RTN};
 use qtty::{acceleration::MetersPerSecondSquared, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 fn main() {
     let t = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
-    let end = t + Second::new(10.);
+    let end = principia::epoch::shift(t, Second::new(10.)).unwrap();
     let full = Thrust::new(100.);
     let arc = Segment::new(t, end, full, full).unwrap();
     let engine = Exhaust::new(Second::new(100.), MetersPerSecondSquared::new(10.)).unwrap();
@@ -29,7 +30,7 @@ fn main() {
     let ramp = Segment::new(t, end, Thrust::new(0.), full).unwrap();
     assert_eq!(ramp.evaluate(t, cmd).unwrap().rate.value(), 0.);
     assert_eq!(
-        ramp.evaluate(t + Second::new(5.), cmd)
+        ramp.evaluate(principia::epoch::shift(t, Second::new(5.)).unwrap(), cmd)
             .unwrap()
             .force
             .x()
@@ -42,7 +43,9 @@ fn main() {
     let mut dv = qtty::KmPerSeconds::zero();
     for k in 0..1000 {
         let dt = Second::new((k as f64 + 0.5) * 0.01);
-        let stage = arc.evaluate(t + dt, cmd).unwrap();
+        let stage = arc
+            .evaluate(principia::epoch::shift(t, dt).unwrap(), cmd)
+            .unwrap();
         let mass = m.advance(stage.rate, dt).unwrap();
         let acceleration = mass
             .acceleration(stage.force, principia::state::Acceleration::new(0., 0., 0.))

@@ -5,6 +5,7 @@
 //! is 15/8 at u=1/2. The extrema of h'' at (3±√3)/6 have absolute
 //! value 10/√3. These bounds cover the entire closed interval.
 //! C² joins to static holds are possible. No extrapolation or controller.
+use crate::Epoch as Time;
 use crate::{
     attitude::{AngularAcceleration, Provider, Rate, State},
     frames::InertialFrame,
@@ -16,7 +17,7 @@ use qtty::{
     unit::{Radian, Second},
     Per, Quantity,
 };
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 /// Positive angular speed limit in rad/s.
 pub type Speed = Quantity<Per<Radian, Second>>;
 /// Positive angular acceleration limit in rad/s².
@@ -92,7 +93,7 @@ impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Slew<B, F, S> {
         })
     }
 }
-#[cfg(not(feature = "std"))]
+#[cfg(not(any(feature = "std", test)))]
 use qtty::Real;
 impl<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale> Provider<B, F, S> for Slew<B, F, S> {
     fn sample(&self, t: Time<S>) -> Result<State<B, F, S>, Error> {

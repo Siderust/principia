@@ -4,6 +4,7 @@
 //! Split integration at all segment endpoints. A dry-mass crossing is a
 //! separate event: bracket it before accepting a step with [Mass::advance](crate::mass::Mass::advance).
 //! Never infer scalar accumulated delta-v from a net force integral.
+use crate::Epoch as Time;
 use crate::{
     force::{along, Force},
     mass::{Exhaust, MassRate},
@@ -11,7 +12,7 @@ use crate::{
 };
 use affn::{cartesian::Direction, frames::ReferenceFrame};
 use qtty::Second;
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 /// A nonnegative commanded thrust in N.
 pub type Thrust = qtty::force::Newtons;
 /// Force and signed mass rate at one epoch.

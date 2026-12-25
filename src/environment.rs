@@ -8,6 +8,7 @@
 //! The direct difference loses relative accuracy for tiny tidal terms.
 //! Drag and radiation are incident momentum fluxes in Pa. Environment
 //! data (including shadow geometry) must be evaluated at the stage epoch.
+use crate::Epoch as Time;
 use crate::{
     force::{along, Force},
     state::{Acceleration, Position, Velocity},
@@ -18,7 +19,7 @@ use qtty::{
     area::SquareMeters, density::KilogramsPerCubicMeter, pressure::Pascals, DragCoefficient,
     GravitationalParameter, SrpCoefficient,
 };
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 /// Position relative to the same origin in km, and sample epoch.
 pub struct Source<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame> {

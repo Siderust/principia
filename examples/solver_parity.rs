@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Circular reference at TT J2000, matching Sinum's 60 s Principia fixture.
+use principia::Epoch as Time;
 use principia::{
     state::{Position, Velocity},
     *,
 };
 use qtty::{GravitationalParameter, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 struct Space;
 impl affn::frames::ReferenceFrame for Space {
@@ -27,7 +28,7 @@ fn main() {
     let tol = IntegratorTolerances::uniform(1e-4, 1e-6, 1e-9);
     let check = |y: DynamicsState<TT, (), Space>, p: f64, u: f64| {
         let (sin, cos) = (v * 60. / 7000.).sin_cos();
-        assert_eq!(y.epoch, t + h);
+        assert_eq!(y.epoch, principia::epoch::shift(t, h).unwrap());
         for (x, r) in y
             .position
             .as_array()
@@ -48,14 +49,14 @@ fn main() {
     );
     let (end, _, _, dense, _) = dop853_step(&model, &s, h, tol, Second::new(1e-6), h, &()).unwrap();
     check(end, 2e-10, 2e-13);
-    let mid = t + h * 0.5;
+    let mid = principia::epoch::shift(t, h * 0.5).unwrap();
     assert!(
         (dense.interpolate(mid).unwrap().position.x().value() - 6_996.339_383_876_048_5).abs()
             < 1e-6
     );
     #[cfg(feature = "alloc")]
     {
-        let cfg = PropagationConfig::new(t, t + h)
+        let cfg = PropagationConfig::new(t, principia::epoch::shift(t, h).unwrap())
             .with_initial_step(h)
             .with_output_every(h / 4.)
             .with_output_at(vec![mid]);

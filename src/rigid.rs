@@ -8,6 +8,7 @@
 //! bound phase error. Check convergence by halving the step. No moving mass,
 //! fuel depletion, wheel momentum or automatic inertia updates.
 //! See Schaub & Junkins, *Analytical Mechanics of Space Systems*, rigid-body dynamics.
+use crate::Epoch as Time;
 use crate::{
     attitude::{AngularAcceleration, Rate, State},
     frames::InertialFrame,
@@ -22,7 +23,7 @@ use qtty::{
     Prod, Quantity, Second,
 };
 use sinum::ode::{Linear, OdeState};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 
 /// Tensor entry in kg m².
 pub type Moment = Quantity<Prod<Kilogram, Prod<Meter, Meter>>>;
@@ -217,7 +218,10 @@ pub fn step<B: ReferenceFrame, F: InertialFrame, S: ContinuousScale>(
     mut torque: impl FnMut(&State<B, F, S>) -> Result<Torque<B>, Error>,
 ) -> Result<State<B, F, S>, Error> {
     let end = fixed(Spin::new(s)?, h, |dt, y| {
-        y.rhs(inertia, torque(&y.sample(s.epoch() + dt, false)?)?)
+        y.rhs(
+            inertia,
+            torque(&y.sample(crate::epoch::shift(s.epoch(), dt)?, false)?)?,
+        )
     })?;
-    end.sample(s.epoch() + h, true)
+    end.sample(crate::epoch::shift(s.epoch(), h)?, true)
 }

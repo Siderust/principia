@@ -255,11 +255,12 @@ where
 mod tests {
     use super::*;
     use crate::models::TwoBody;
+    use crate::Epoch as Time;
     use affn::centers::ReferenceCenter;
     use affn::frames::ReferenceFrame;
     use qtty::unit::Kilometer;
     use qtty::{GravitationalParameter, KmPerSecond, Second};
-    use tempoch::{Time, TT};
+    use tempoch::TT;
 
     #[derive(Debug, Clone, Copy)]
     struct Inertial;

@@ -4,6 +4,7 @@
 //! Arm and positive force axis are fixed relative to the center of mass.
 //! Split integration at all engine boundaries and stop at depletion.
 //! No hardware delays, moving center of mass or inertia evolution.
+use crate::Epoch as Time;
 use crate::{
     finite_thrust::{Output, Segment},
     frames::{orientation, AttitudeProvider, InertialFrame},
@@ -12,7 +13,7 @@ use crate::{
     PrincipiaError as Error,
 };
 use affn::{cartesian::Direction, frames::ReferenceFrame};
-use tempoch::{ContinuousScale, Time};
+use tempoch::ContinuousScale;
 /// A rigid mount and one finite-burn profile.
 pub struct Mount<B: ReferenceFrame, S: ContinuousScale> {
     /// Vector from the center of mass.

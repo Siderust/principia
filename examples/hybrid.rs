@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! A constant burn followed by separate scheduled and moving-plane examples.
 use affn::cartesian::{Direction, Displacement};
+use principia::Epoch as Time;
 use principia::{
     finite_thrust::{Output, Thrust},
     hybrid::*,
@@ -10,7 +11,7 @@ use principia::{
     DynamicsState,
 };
 use qtty::{acceleration::MetersPerSecondSquared, KmPerSeconds, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 #[derive(Clone, Copy, Debug)]
 struct Space;
 impl affn::frames::ReferenceFrame for Space {
@@ -44,7 +45,10 @@ fn main() {
     let diff = |f: fn(f64) -> f64| (f(10.0001) - f(9.9999)) / 0.0002;
     assert!((diff(dv) - error.velocity.x().value()).abs() < 1e-10);
     assert!(((dx(10.0001) - dx(9.9999)) / 0.0002 - error.position.x().value()).abs() < 1e-9);
-    assert_eq!(arc.end(), t + Second::new(10.));
+    assert_eq!(
+        arc.end(),
+        principia::epoch::shift(t, Second::new(10.)).unwrap()
+    );
     assert_eq!(arc.orbital().as_array()[0][3], 10.);
     let partials = arc.mass_partials();
     assert_eq!(partials.position.x(), error.position.x() / Kg::one());

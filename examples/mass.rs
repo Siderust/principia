@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
 //! A constant-flow segment and the zero-force fixed-mass limit.
+use principia::Epoch as Time;
 use principia::{
     mass::*,
     state::{Acceleration, Position, Velocity},
     DynamicsState, RTN,
 };
 use qtty::{length::Kilometers, KmPerSeconds, Second};
-use tempoch::{Time, TT};
+use tempoch::TT;
 fn main() {
     let g = qtty::acceleration::MetersPerSecondSquared::new(10.);
     assert!(Exhaust::new(Second::new(0.), g).is_err());

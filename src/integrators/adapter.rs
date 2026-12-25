@@ -27,12 +27,12 @@ impl<F: ReferenceFrame> Phase<F> {
         &self,
         base: &DynamicsState<S, C, F>,
         dt: Second,
-    ) -> DynamicsState<S, C, F> {
-        DynamicsState::new(
-            base.epoch + dt,
+    ) -> Result<DynamicsState<S, C, F>, Error> {
+        Ok(DynamicsState::new(
+            crate::epoch::shift(base.epoch, dt)?,
             Position::from_array(base.position.center_params().clone(), *self.0.as_array()),
             self.1,
-        )
+        ))
     }
 }
 impl<F: ReferenceFrame> Linear for Phase<F> {
@@ -189,7 +189,7 @@ where
     };
     let mut solver = ode::Adaptive::new(
         method,
-        move |x, y: &Phase<F>| super::rhs(model, &y.at(base, x), ctx),
+        move |x, y: &Phase<F>| super::rhs(model, &y.at(base, x)?, ctx),
         norm,
         Point {
             x: Second::zero(),
@@ -211,8 +211,8 @@ where
             return Ok(None);
         };
         let dense = Dop853Step {
-            state_start: step.start().state.at(base, step.start().x),
-            state_end: step.end().state.at(base, step.end().x),
+            state_start: step.start().state.at(base, step.start().x)?,
+            state_end: step.end().state.at(base, step.end().x)?,
             deriv_start: *step.start_derivative(),
             deriv_end: *step.end_derivative(),
             h_used: (step.end().x - step.start().x).value(),
