@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Two square meters on a one-meter arm, with a quarter-turn attitude.
+
 mod common;
 #[path = "common/quarter_turn.rs"]
 mod quarter_turn;
@@ -12,6 +16,9 @@ use qtty::{
     SrpCoefficient,
 };
 use quarter_turn::QuarterTurn;
+
+type NewtonMeters = qtty::Quantity<qtty::Prod<qtty::unit::Newton, qtty::unit::Meter>>;
+
 fn main() {
     let t = epoch(0.);
     let panel = |y| {
@@ -38,20 +45,19 @@ fn main() {
     };
     let sun = radiation(0., 1., 1.);
     let result = evaluate(t, &a, sun, &[panel(1.)]).unwrap();
-    assert_eq!(result.force.x().value(), -6.);
-    assert_eq!(result.torque.z().value(), 6.);
+    assert_eq!(result.force.x(), qtty::force::Newtons::new(-6.));
+    assert_eq!(result.torque.z(), NewtonMeters::new(6.));
     assert_eq!(
         evaluate(t, &a, sun, &[panel(1.), panel(-1.)])
             .unwrap()
             .torque
-            .z()
-            .value(),
-        0.
+            .z(),
+        NewtonMeters::zero()
     );
     for dark in [radiation(0., 1., 0.), radiation(1., 0., 1.)] {
         let unloaded = evaluate(t, &a, dark, &[panel(1.)]).unwrap();
-        assert_eq!(unloaded.force.magnitude().value(), 0.);
-        assert_eq!(unloaded.torque.magnitude().value(), 0.);
+        assert_eq!(unloaded.force.magnitude(), qtty::force::Newtons::zero());
+        assert_eq!(unloaded.torque.magnitude(), NewtonMeters::zero());
     }
     let wind = |rho| {
         move |_| {
@@ -63,23 +69,22 @@ fn main() {
         }
     };
     assert_eq!(
-        evaluate(t, &a, wind(1.), &[panel(1.)])
-            .unwrap()
-            .torque
-            .z()
-            .value(),
-        200.
+        evaluate(t, &a, wind(1.), &[panel(1.)]).unwrap().torque.z(),
+        NewtonMeters::new(200.)
     );
     assert_eq!(
-        evaluate(t, &a, wind(0.), &[panel(1.)])
-            .unwrap()
-            .force
-            .x()
-            .value(),
-        0.
+        evaluate(t, &a, wind(0.), &[panel(1.)]).unwrap().force.x(),
+        qtty::force::Newtons::zero()
     );
     assert!(evaluate(epoch(1.), &a, sun, &[panel(1.)]).is_err());
+
+    println!(
+        "Illuminated panel: force along X = {}, torque about Z = {}",
+        result.force.x(),
+        result.torque.z()
+    );
 }
+
 #[test]
 fn pressure() {
     main()

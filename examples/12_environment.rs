@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Vallés Puig, Ramon
+
+#![allow(clippy::print_stdout)]
+
 //! Collinear differential gravity and SI force references.
+
 use affn::{cartesian::Direction, frames::ReferenceFrame};
 use principia::Epoch as Time;
 use principia::{
@@ -20,6 +24,7 @@ impl ReferenceFrame for Space {
         "Space"
     }
 }
+
 fn main() {
     let t = Time::<TT>::from_raw_j2000_seconds(Second::new(0.)).unwrap();
     let s = DynamicsState::new(
@@ -34,7 +39,10 @@ fn main() {
             position: Position::new(2., 0., 0.),
         })
     };
-    assert_eq!(model.acceleration(&s, &ephemeris).unwrap().x().value(), 3.);
+    assert_eq!(
+        model.acceleration(&s, &ephemeris).unwrap().x(),
+        qtty::KmPerSecondsSquared::new(3.)
+    );
     assert!(model
         .acceleration(&s, &|_| ephemeris(
             principia::epoch::shift(t, Second::new(1.)).unwrap()
@@ -50,8 +58,8 @@ fn main() {
     let drag =
         |v| Incident::drag(v, KilogramsPerCubicMeter::new(1.), DragCoefficient::new(2.)).unwrap();
     assert_eq!(
-        drag(s.velocity).unwrap().force(area).unwrap().x().value(),
-        -200.
+        drag(s.velocity).unwrap().force(area).unwrap().x(),
+        qtty::force::Newtons::new(-200.)
     );
     assert!(drag(Velocity::new(0., 0., 0.)).is_none());
     let sun = |exposure| {
@@ -62,9 +70,13 @@ fn main() {
             exposure,
         )
     };
-    assert_eq!(sun(0.5).unwrap().force(area).unwrap().y().value(), -3.);
+    let radiation_y = sun(0.5).unwrap().force(area).unwrap().y();
+    assert_eq!(radiation_y, qtty::force::Newtons::new(-3.));
     assert!(sun(1.1).is_err());
+
+    println!("Radiation force along Y at half exposure = {}", radiation_y);
 }
+
 #[test]
 fn references() {
     main()
@@ -95,9 +107,15 @@ fn pressure_adapter() {
         Position::<(), Space>::new(0., 0., 0.),
         Velocity::new(0.01, 0., 0.),
     );
-    assert_eq!(model.acceleration(&s, &Wind).unwrap().x().value(), -0.02);
+    assert_eq!(
+        model.acceleration(&s, &Wind).unwrap().x(),
+        qtty::KmPerSecondsSquared::new(-0.02)
+    );
     s.velocity = Velocity::new(0., 0., 0.);
-    assert_eq!(model.acceleration(&s, &Wind).unwrap().x().value(), 0.);
+    assert_eq!(
+        model.acceleration(&s, &Wind).unwrap().x(),
+        qtty::KmPerSecondsSquared::zero()
+    );
 }
 
 #[test]

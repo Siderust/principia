@@ -35,7 +35,7 @@ impl ReferenceCenter for Center {
 struct DemoGravityField;
 impl GravityFieldProvider for DemoGravityField {
     fn mu(&self) -> GravitationalParameter {
-        GravitationalParameter::new(398_600.441_8)
+        qtty::dynamics::GM_EARTH
     }
 
     fn reference_radius(&self) -> Kilometers {
@@ -98,7 +98,13 @@ fn main() -> Result<(), PrincipiaError> {
         Kilometers::new(100.0),
     )?;
 
-    println!("Degree-0 acceleration: {:?}", central.as_array());
-    println!("Degree-2 acceleration: {:?}", with_j2.as_array());
+    let [x, y, z] = central
+        .as_array()
+        .map(|a| a.to::<qtty::acceleration::MeterPerSecondSquared>());
+    println!("Degree-0 acceleration: [{x}, {y}, {z}]");
+    let [x, y, z] = with_j2
+        .as_array()
+        .map(|a| a.to::<qtty::acceleration::MeterPerSecondSquared>());
+    println!("Degree-2 acceleration: [{x}, {y}, {z}]");
     Ok(())
 }

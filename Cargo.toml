@@ -32,23 +32,23 @@ approx = { version = "0.7", default-features = false }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 
 [[example]]
-name = "two_body_rk4"
+name = "01_two_body_rk4"
 required-features = ["std"]
 
 [[example]]
-name = "dopri5_orbit"
+name = "02_dopri5_orbit"
 required-features = ["std"]
 
 [[example]]
-name = "local_frames"
+name = "04_local_frames"
 required-features = ["std"]
 
 [[example]]
-name = "gravity_field"
+name = "05_gravity_field"
 required-features = ["std"]
 
 [[example]]
-name = "stm_propagation"
+name = "06_stm_propagation"
 required-features = ["std"]
 
 [lints.rust]

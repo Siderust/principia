@@ -84,7 +84,7 @@ rustup target add thumbv7em-none-eabihf riscv32imac-unknown-none-elf
 scripts/check-portable.sh
 cargo test --all-targets --no-default-features
 cargo test --all-targets --no-default-features --features alloc
-cargo run --example portable
+cargo run --example 07_portable
 ```
 
 The script checks normal target dependencies and links a separate consumer
@@ -132,39 +132,15 @@ With the `serde` feature enabled, `principia` serializes these stable value type
 
 ## Examples
 
-Runnable examples live under [`examples/`](examples):
-
-- [`surface`](examples/surface.rs)
-- [`portable`](examples/portable.rs) runs the freestanding orbit kernel on the host.
-- [`solver_parity`](examples/solver_parity.rs) checks the three Sinum adapters against a circular orbit.
-- `two_body_rk4`
-- [`mass`](examples/mass.rs)
-- [`environment`](examples/environment.rs)
-- [`loads`](examples/loads.rs)
-- `dopri5_orbit`
-- [`disturbance`](examples/disturbance.rs) compares magnetic and gravity-gradient torques.
-- [`thrust`](examples/thrust.rs)
-- [`thrusters`](examples/thrusters.rs)
-- [`coupled`](examples/coupled.rs) compares shared-stage and independent motion.
-- `local_frames`
-- [`impulse`](examples/impulse.rs)
-- `gravity_field`
-- [`rigid`](examples/rigid.rs) checks Euler dynamics and torque-free invariants.
-- [`attitude`](examples/attitude.rs)
-- [`slew`](examples/slew.rs)
-- `stm_propagation`
-- [`hybrid`](examples/hybrid.rs) checks burn and event sensitivities.
-- [`pointing`](examples/pointing.rs)
-
-Run them with:
+Start with a circular orbit, then compare fixed and adaptive integration.
 
 ```bash
-cargo run --example two_body_rk4 --all-features
-cargo run --example dopri5_orbit --all-features
-cargo run --example local_frames --all-features
-cargo run --example gravity_field --all-features
-cargo run --example stm_propagation --all-features
+cargo run --example 01_two_body_rk4
+cargo run --example 02_dopri5_orbit
 ```
+
+The [example guide](examples/README.md) covers all 21 programs, from orbital
+frames and attitude to propulsion and coupled spacecraft dynamics.
 
 ## License
 
