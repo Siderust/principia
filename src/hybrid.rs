@@ -5,6 +5,8 @@
 //! then form LLᵀ, which is PSD up to dot-product roundoff. No process noise
 //! inside a burn. Use one map per smooth arc or event, relinearized at the
 //! specified nominal state. The 6D orbital STM omits the mass column.
+//! Public accessors split the 7D maps into frame-tagged orbital blocks
+//! ([StateTransitionMatrix], [StateCovariance]) and unit-typed mass blocks.
 //!
 //! For an autonomous reset R on a moving plane g=0, saltation is
 //! DR + (f⁺ − DR f⁻) gₓ / (gₜ + gₓ f⁻). See Kong et al.,
@@ -13,20 +15,25 @@
 //! supported. Switches, feedback steering and coincident events require
 //! their own derivatives. Never apply the scheduled map to a triggered burn.
 use crate::{
+    covariance::StateCovariance,
     finite_thrust::Output,
     impulse,
     mass::{Derivative, Exhaust, Kg, MassiveState},
     state::Velocity,
+    variational::StateTransitionMatrix,
     PrincipiaError as Error,
 };
 use affn::{
-    cartesian::{Direction, Displacement},
+    cartesian::{Direction, Displacement, Vector},
     centers::ReferenceCenter,
     frames::ReferenceFrame,
 };
 #[cfg(not(feature = "std"))]
 use qtty::Real;
-use qtty::{unit::Kilometer, KmPerSeconds, Quantity, Second};
+use qtty::{
+    unit::{Kilogram, Kilometer, Ratios},
+    KmPerSecond, KmPerSeconds, Per, Prod, Quantity, Second,
+};
 use tempoch::{ContinuousScale, Time};
 type Matrix = [[f64; 7]; 7];
 const INVALID: Error = Error::InvalidParameter {
@@ -74,6 +81,41 @@ pub struct Crossing<'a, F: ReferenceFrame> {
     pub before: &'a Derivative<F>,
     /// Post-event vector field.
     pub after: &'a Derivative<F>,
+}
+/// Target sensitivities to source mass: the Jacobian's mass column.
+#[derive(Clone, Copy, Debug)]
+pub struct MassPartials<F: ReferenceFrame> {
+    /// ∂r/∂m in km/kg.
+    pub position: Vector<F, Per<Kilometer, Kilogram>>,
+    /// ∂v/∂m in (km/s)/kg.
+    pub velocity: Vector<F, Per<KmPerSecond, Kilogram>>,
+    /// ∂m/∂m, dimensionless.
+    pub mass: Ratios,
+}
+/// Target-mass sensitivities to source position and velocity: the
+/// Jacobian's mass row, nonzero only through a mass-changing crossing.
+#[derive(Clone, Copy, Debug)]
+pub struct MassGradient<F: ReferenceFrame> {
+    /// ∂m/∂r in kg/km.
+    pub position: Vector<F, Per<Kilogram, Kilometer>>,
+    /// ∂m/∂v in kg/(km/s).
+    pub velocity: Vector<F, Per<Kilogram, KmPerSecond>>,
+}
+/// Mass rows of a target covariance.
+#[derive(Clone, Copy, Debug)]
+pub struct MassCovariance<F: ReferenceFrame> {
+    /// cov(r, m) in km kg.
+    pub position: Vector<F, Prod<Kilometer, Kilogram>>,
+    /// cov(v, m) in (km/s) kg.
+    pub velocity: Vector<F, Prod<KmPerSecond, Kilogram>>,
+    /// var(m) in kg².
+    pub variance: Quantity<Prod<Kilogram, Kilogram>>,
+}
+fn orbital(m: &Matrix) -> [[f64; 6]; 6] {
+    core::array::from_fn(|i| core::array::from_fn(|j| m[i][j]))
+}
+fn triple<U: qtty::Unit, F: ReferenceFrame>(x: impl Fn(usize) -> f64) -> Vector<F, U> {
+    Vector::new(x(0), x(1), x(2))
 }
 fn flow<F: ReferenceFrame>(d: &Derivative<F>) -> [f64; 7] {
     let [x, y, z] = d.motion.vel.as_array().map(Quantity::value);
@@ -171,17 +213,23 @@ impl<'a, S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame> Transition<'
             let n = c.normal.as_array();
             let incoming = flow(c.before);
             let outgoing = flow(c.after);
-            let denom =
-                n.iter().zip(incoming).map(|(a, b)| a * b).sum::<f64>() - c.plane_speed.value();
-            if !denom.is_finite()
+            // Approach speed gₜ + gₓ f⁻ along the unit normal.
+            let approach = n
+                .iter()
+                .zip(c.before.motion.vel.as_array())
+                .map(|(&a, &v)| v * a)
+                .sum::<KmPerSeconds>()
+                - c.plane_speed;
+            if !approach.is_finite()
                 || !c.grazing_limit.is_finite()
                 || c.grazing_limit <= KmPerSeconds::zero()
-                || denom.abs() <= c.grazing_limit.value()
+                || approach.abs() <= c.grazing_limit
                 || c.before.motion.vel.as_array() != source.motion.velocity.as_array()
                 || c.after.motion.vel.as_array() != post.motion.velocity.as_array()
             {
                 return Err(INVALID);
             }
+            let denom = approach.value();
             let mapped = product(&matrix, incoming);
             for (i, row) in matrix.iter_mut().enumerate() {
                 for (element, normal) in row.iter_mut().zip(n) {
@@ -213,9 +261,26 @@ impl<'a, S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame> Transition<'
             injection,
         })
     }
-    /// State Jacobian in Cartesian km, km/s, kg row and column order.
-    pub fn jacobian(&self) -> &[[f64; 7]; 7] {
-        &self.matrix
+    /// Orbital 6×6 block in frame `F`, km and km/s order.
+    pub fn orbital(&self) -> StateTransitionMatrix<F> {
+        StateTransitionMatrix::from_array(orbital(&self.matrix))
+    }
+    /// Target sensitivities to source mass.
+    pub fn mass_partials(&self) -> MassPartials<F> {
+        let m = &self.matrix;
+        MassPartials {
+            position: triple(|i| m[i][6]),
+            velocity: triple(|i| m[i + 3][6]),
+            mass: Ratios::new(m[6][6]),
+        }
+    }
+    /// Target-mass sensitivities to source position and velocity.
+    pub fn mass_gradient(&self) -> MassGradient<F> {
+        let m = &self.matrix;
+        MassGradient {
+            position: triple(|j| m[6][j]),
+            velocity: triple(|j| m[6][j + 3]),
+        }
     }
     /// Map one source factor into target coordinates.
     pub fn apply(&self, x: &Column<F>) -> Result<Column<F>, Error> {
@@ -279,8 +344,18 @@ impl<S: ContinuousScale, C: ReferenceCenter, F: ReferenceFrame> Covariance<'_, S
     pub fn epoch(&self) -> Time<S> {
         self.epoch
     }
-    /// Row-major cross products of Cartesian km, km/s and kg coordinates.
-    pub fn entries(&self) -> &[[f64; 7]; 7] {
-        &self.entries
+    /// Orbital 6×6 block in frame `F`, km and km/s order. Symmetric and
+    /// PSD up to roundoff by construction from transported factors.
+    pub fn orbital(&self) -> StateCovariance<F> {
+        StateCovariance::from_row_major(orbital(&self.entries))
+    }
+    /// Mass row: cross-covariances with position and velocity, and variance.
+    pub fn mass(&self) -> MassCovariance<F> {
+        let p = &self.entries;
+        MassCovariance {
+            position: triple(|i| p[6][i]),
+            velocity: triple(|i| p[6][i + 3]),
+            variance: Quantity::new(p[6][6]),
+        }
     }
 }
