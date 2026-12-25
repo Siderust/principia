@@ -8,6 +8,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+  RUSTDOCFLAGS: "-D warnings"
 
 jobs:
   check:
@@ -28,6 +29,7 @@ jobs:
       - run: cargo fmt --manifest-path portable/Cargo.toml --check
       - run: scripts/check-portable.sh
       - run: cargo doc --no-deps --no-default-features
+      - run: cargo doc --no-deps --all-features
       - run: cargo check --all-features
 
   test:
