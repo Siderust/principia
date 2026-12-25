@@ -111,6 +111,7 @@ Runnable examples live under [`examples/`](examples):
 - [`disturbance`](examples/disturbance.rs) compares magnetic and gravity-gradient torques.
 - [`thrust`](examples/thrust.rs)
 - [`thrusters`](examples/thrusters.rs)
+- [`coupled`](examples/coupled.rs) compares shared-stage and independent motion.
 - `local_frames`
 - [`impulse`](examples/impulse.rs)
 - `gravity_field`
