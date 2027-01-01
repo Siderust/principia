@@ -5,6 +5,13 @@ All notable changes to `principia` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2027-01-01
+### BREAKING CHANGE
+- use tempoch 0.13 for the time types that appear in this
+crate's public API.
+- use affn 0.14 for the affn types that appear in this
+crate's public API.
+
 ## [0.8.0] - 2026-12-25
 ### BREAKING CHANGE
 - use Affn 0.13, Qtty 0.10 and Tempoch Core 0.12. Construct local frames fallibly and access validated matrices through dcm(). Handle displacement conversion errors.
