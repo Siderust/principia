@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 principia = { path = "..", default-features = false }
-affn = { version = "0.13", default-features = false }
+affn = { version = "0.14", default-features = false }
 qtty = { version = "0.10.1", default-features = false }
 tempoch = { package = "tempoch-core", version = "0.12.1", default-features = false }
 

@@ -8,7 +8,17 @@ version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0834d0f1486e0dc118fe0703b772f472d6ab57d99749c6b7dbbca39f1497a21"
 dependencies = [
- "affn-derive",
+ "affn-derive 0.13.0",
+ "qtty",
+]
+
+[[package]]
+name = "affn"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e717b59c61becc429876d5f4d1d8d52b64e5270c8cce5798579e30a8f8bcca53"
+dependencies = [
+ "affn-derive 0.14.0",
  "qtty",
 ]
 
@@ -17,6 +27,17 @@ name = "affn-derive"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "59d3f651488657c7d159639cef349c9a2261765c7d430dceed6fe6ffe4791fe3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "affn-derive"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c169e1b0c5e1993de0eb77d2fe663f7dc9cd2e09d80663e6eb54944d64be8d2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -33,7 +54,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 name = "portable-probe"
 version = "0.0.0"
 dependencies = [
- "affn",
+ "affn 0.14.0",
  "principia",
  "qtty",
  "tempoch-core",
@@ -43,7 +64,7 @@ dependencies = [
 name = "principia"
 version = "0.8.0"
 dependencies = [
- "affn",
+ "affn 0.14.0",
  "qtty",
  "sinum",
  "tempoch-core",
@@ -125,7 +146,7 @@ version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32e0ca72d2c8a97e97aa0f93a1b147489f0154cdfd45388d288fff3726d3ef2f"
 dependencies = [
- "affn",
+ "affn 0.13.0",
 ]
 
 [[package]]
