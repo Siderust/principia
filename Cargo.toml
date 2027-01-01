@@ -24,7 +24,7 @@ astro = ["affn/astro"]
 sinum = { version = "0.5.1", default-features = false, features = ["ode"] }
 qtty = { version = "0.10.1", default-features = false, features = ["satellite", "electrical", "density"] }
 affn = { version = "0.14", default-features = false }
-tempoch = { package = "tempoch-core", version = "0.12.1", default-features = false }
+tempoch = { package = "tempoch-core", version = "0.13.0", default-features = false }
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"], optional = true }
 
 [dev-dependencies]
